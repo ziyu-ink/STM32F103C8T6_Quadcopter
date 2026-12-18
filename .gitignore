@@ -1,0 +1,13 @@
+# Build output (CMake / STM32CubeMX)
+build/
+mx.scratch
+
+# Archify working directory (diagram candidates + review evidence)
+.archify/
+
+# 本机工具遗留目录
+acl-recovery/
+
+# OS cruft
+Thumbs.db
+desktop.ini
