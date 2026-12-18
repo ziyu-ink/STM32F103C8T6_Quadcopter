@@ -16,7 +16,9 @@
 - **USB 验证方法**：[`USB验证方法/`](./USB验证方法/)，三级台阶（枚举 → 发送 → 接收）与 Python 脚本。
 - **整机使用说明书**：[`使用说明书.md`](../使用说明书.md)，含对频、摇杆校准、按键与 OLED 页面、飞控解锁与模式等操作步骤。
 
-代码规模：应用部分 72 个 `.c/.h`，8,171 行（不含 ST 官方 HAL / CMSIS 与 ST USB 中间件）。
+代码规模：应用部分 72 个 `.c/.h`，9,756 行（Core / Driver / HAL_Port / Middleware / USB_DEVICE，不含 ST 官方 HAL / CMSIS 与 ST USB 中间件）。
+
+资源占用（Debug 构建实测，2026-12-19）：**FLASH 58,520 B / 64 KB（89.29%）**，**RAM 6,696 B / 20 KB（32.70%）**。
 
 ---
 
@@ -30,7 +32,7 @@
 | NRF24L01 | SPI1（PA5=SCK、PA6=MISO、PA7=MOSI），CSN=PA4，CE=PA15 | 地址 `AABBCC0001`，2 Mbps，自动应答，频道由参数决定（默认 0） |
 | OLED | SPI2（PB13=SCK、PB15=MOSI），DC=PB12，RST=PB14 | 从机只发模式，CPOL/CPHA = High/2Edge |
 | 按键 | 10 路：PB3~PB8、PB11、PC13~PC15 | 上拉输入，低电平有效 |
-| 指示 | LED 红 PB9 / 蓝 PB1（高电平亮）；有源蜂鸣器 PB10（低电平响） | 灯 / 蜂鸣由业务层驱动 |
+| 指示 | LED 红 PB9 / 蓝 PB1（高电平亮）；有源蜂鸣器 PB10（低电平响） | 红灯：1s 心跳 / 校准 100ms 闪；蓝灯：链路连接状态（20ms 刷新，连接亮/断链灭） |
 | 调试打印 | USART1（PA9/PA10） | 115200 8N1，`printf` 重定向 |
 | USB | PA11/PA12，Device (FS) Custom HID | VID `0x0483`、PID `0xA011`，64 字节定长报告，33 字节报告描述符 |
 | 参数存储 | 内部 Flash 末两页 Page62/63 | 26 个 `uint16` 虚拟地址，双页轮换磨损均衡（参数模块用 0x00~0x09） |
@@ -86,7 +88,7 @@ ST HAL + CMSIS / ST USB Device Library（Custom HID）
 |---|---|---|
 | 2 ms | `USB_HID_Task` + 收包回显 | 发送环形缓冲按 63/5 拍组帧；收到电脑的 HID 包就打印并原样发回 |
 | 10 ms | `KEY_EVENT_Scan` → `STICK_Task` | 10 键消抖/长短按 → 摇杆 ADC 滤波/死区/限幅/微调 → 按键动作 → `NRF_LINK_Set_RC(10 通道)` |
-| 20 ms | `NRF_LINK_Task` → `UI_Task` | 组 RC 帧发出、收干回传、更新连接/收包率/对频；OLED 100 ms 限频刷新 |
+| 20 ms | `NRF_LINK_Task` → 蓝灯连接状态 → `UI_Task` | 组 RC 帧发出、收干回传、更新连接/收包率/对频；蓝灯 = 连接（500ms 内收到合法帧亮）；OLED 100 ms 限频刷新 |
 | 1000 ms | 心跳打印 | 红 LED 翻转；打印按键位图、链路状态、发送通道、回传数据 |
 
 节拍判断是 `if (DWT_Get_Ms() - tick >= 周期)`，到点后把 tick 重置为当前时间——不累积补拍。
@@ -96,7 +98,7 @@ ST HAL + CMSIS / ST USB Device Library（Custom HID）
 ## 数据流与关键数值
 
 - **摇杆**：`通道 = 1000 + ADC/4`（横滚反向：`2000 - ADC/4`），10 点滑动平均，1500±10 死区，限幅 1000~2000。
-- **微调**：KEY_3/5 调俯仰 ∓10，KEY_4/6 调横滚 +10（`TRIM_STEP 10`）；回到校准零位蜂鸣 2 声。
+- **微调**：KEY_3/5 调俯仰 ∓10，KEY_4 横滚 −10（左）/ KEY_6 横滚 +10（右）（`TRIM_STEP 10`）；回到校准零位蜂鸣 2 声。
 - **校准**：长按 KEY_8 开始，采 50 拍取平均 → `offset_* = 均值 - (1000/1500)`，并记 `z_offset_*`；校准中红灯 100 ms 翻转。
 - **按键**：KEY_7 短按切 6 页界面 / 长按对频；KEY_8 短按 AUX2 / 长按校准；KEY_11、KEY_13、KEY_14、KEY_15 分别翻 AUX3、AUX1、AUX4、AUX5；界面 2 菜单里 KEY_3 上移、KEY_5 下移、KEY_8 确认（对频/校准/恢复默认）。
 - **链路**：20 ms 一帧（50 Hz）；`500 ms` 收不到合法帧 = 断链；收包率每秒结算一次；上行质量 = 飞控 0x05 帧的 `flag1 × 2`（限幅 100）。

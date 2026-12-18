@@ -34,8 +34,8 @@ STM32F103C8T6_Quadcopter/
 
 | 项目 | 应用代码 | 固件入口 | 说明 |
 |---|---|---|---|
-| 飞控 | 87 个 `.c/.h`，10,606 行 | `Flight_Control/Flight_Control` | 6 档任务、3 组串级 PID、12 个环 |
-| 遥控器 | 72 个 `.c/.h`，8,171 行 | `Remote_Control/Remote_Control` | 四档节拍、10 键、6 页 OLED、USB HID |
+| 飞控 | 87 个 `.c/.h`，10,586 行 | `Flight_Control/Flight_Control` | 6 档任务、3 组串级 PID、12 个环 |
+| 遥控器 | 72 个 `.c/.h`，9,756 行 | `Remote_Control/Remote_Control` | 四档节拍、10 键、6 页 OLED、USB HID |
 
 （行数不含 ST 官方 HAL/CMSIS 与 ST USB 库。）
 

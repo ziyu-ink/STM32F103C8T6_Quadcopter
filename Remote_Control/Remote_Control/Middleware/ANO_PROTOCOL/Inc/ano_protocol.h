@@ -42,7 +42,7 @@ typedef struct
     uint8_t  fc_mcu_id;      // 1 = STM32F103C8T6
     uint16_t fc_flash_kb;    // 飞控 FLASH 容量 KB
     uint8_t  fc_sensor_mask; // bit0 MPU6050 bit1 气压计 bit2 光流
-    uint8_t  fc_ctrl_flags;  // bit0 定高定点 bit1 低电压 bit2 光流参与
+    uint8_t  fc_ctrl_flags;  // bit0 定高 bit1 低电压 bit2 定点 bit3 无头 bit4 抛飞
     uint32_t rx_frame_cnt;       // 成功解析计数（下行信号质量用）
 } ANO_PROTOCOL_RX_t;
 
