@@ -9,3 +9,6 @@ mx.scratch
 # OS cruft
 Thumbs.db
 desktop.ini
+
+# 本机工具遗留目录
+acl-recovery/
