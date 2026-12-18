@@ -317,6 +317,7 @@ uint8_t Remote_Get_Ssi(void)
 /* Remote_Ssi_Latch：把当前累计帧数锁存到 s_ssi 并清零计数器，无入参无返回 */
 void Remote_Ssi_Latch(void)
 {
-    s_ssi = s_ssi_cnt;
+    /* 上限 50：标称帧率 50Hz，超过只可能是窗口抖动/异常，截断防止上报超量程 */
+    s_ssi = (s_ssi_cnt > 50) ? 50 : s_ssi_cnt;
     s_ssi_cnt = 0;
 }

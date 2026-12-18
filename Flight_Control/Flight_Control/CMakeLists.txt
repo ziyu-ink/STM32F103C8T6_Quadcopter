@@ -51,7 +51,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
 
     # ── 阶段 1：基础设施（串口能打印 / LED 能闪 / DWT 能读微秒）
-    Driver/DEBUG/Src/debug.c
+    HALPort/DEBUG/Src/debug.c
     HALPort/DWT/Src/dwt.c
     HALPort/LED/Src/led.c
 
@@ -114,7 +114,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
-    Driver/DEBUG/Inc
+    HALPort/DEBUG/Inc
     HALPort/DWT/Inc
     HALPort/LED/Inc
     HALPort/I2C_SOFT/Inc

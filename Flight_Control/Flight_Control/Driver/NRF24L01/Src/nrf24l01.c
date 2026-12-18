@@ -10,7 +10,7 @@
 #define NRF24L01_CMD_READ_RX_PAYLOAD_WIDTH 0x60 // 读 RX 载荷宽度
 #define NRF24L01_CMD_READ_RX_PAYLOAD 0x61 // 读 RX 载荷（1~32字节）
 #define NRF24L01_CMD_WRITE_TX_PAYLOAD 0xA0 // 写 TX 载荷（1~32字节）
-#define NRF24L01_CMD_WRITE_TX_PAYLOAD_NOACK 0xA8 // 写 TX 载荷且不要求对方自动应答
+#define NRF24L01_CMD_WRITE_TX_PAYLOAD_NOACK 0xA8 // 写 ACK 载荷（pipe 0）：PRX 预载给 PTX 的自动应答载荷（命令字实为 W_ACK_PAYLOAD；真正的不应答 TX 是 0xB0，本工程不使用）
 #define NRF24L01_CMD_FLUSH_TX 0xE1 // 清空 TX FIFO
 #define NRF24L01_CMD_FLUSH_RX 0xE2 // 清空 RX FIFO
 #define NRF24L01_CMD_REUSE_TX_PAYLOAD 0xE3 // 重用最后一次传输的载荷数据，无需重新写入
@@ -31,8 +31,8 @@
 #define NRF24L01_REG_TX_ADDR 0x10 // 发送地址（5字节）
 #define NRF24L01_REG_RX_PAYLOAD_WIDTH_P0 0x11 // 通道0接收载荷宽度
 #define NRF24L01_REG_FIFO_STATUS 0x17 // FIFO状态
-#define NRF24L01_REG_DYNPD    0x1C   // 动态载荷通道使能
-#define NRF24L01_REG_FEATURE  0x1D   // 扩展特性使能
+#define NRF24L01_REG_DYNPD 0x1C   // 动态载荷通道使能
+#define NRF24L01_REG_FEATURE 0x1D   // 扩展特性使能
 
 #define NRF24L01_STATUS_MAX_RT 0x10 // 达到最大重发次数中断
 #define NRF24L01_STATUS_TX_DATA_SEND 0x20 // 数据发送完成中断
@@ -268,8 +268,10 @@ uint8_t NRF24L01_Tx_Packet(uint8_t *buf, uint8_t len)
         return 0;
     }
 
-    /* 无应答模式装载并发送一包 */
+    /* 装载 ACK 载荷前先清空 TX FIFO：FIFO 只有 3 格，遥测装载速度可能快于遥控器消费速度，
+       塞满后新载荷被静默丢弃；每次清空再写，保证对方永远拿到最新遥测 */
     NRF24L01_CE_Low();
+    NRF24L01_Send_Cmd(NRF24L01_CMD_FLUSH_TX);
     NRF24L01_Write_Buffer(NRF24L01_CMD_WRITE_TX_PAYLOAD_NOACK, buf, len);
     NRF24L01_CE_High();
 

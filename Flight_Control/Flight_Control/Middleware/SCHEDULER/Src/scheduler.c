@@ -52,6 +52,8 @@ static uint32_t s_last_tick_us = 0; // s_last_tick_us：上一节拍时刻(us)
 static MPU6050_Data_t s_mpu = {0}; // s_mpu：全局 MPU 数据
 static float s_p = 0.0f, s_t = 0.0f; // s_p：气压(Pa)，s_t：温度
 
+static uint8_t s_info_div = 0; // 系统信息帧分频计数
+
 /**
  * @brief  2ms 实时任务：喂狗 -> MPU 采样 → 姿态串级 PID → 电机混控
  * @param  无
@@ -109,12 +111,28 @@ static void Task_4ms(void)
     /* 模式状态机：依赖本拍 s_mpu/s_angle */
     Control_Mode_Update(&s_mpu, &s_angle);
 
-    /* 遥测 6 拍轮转（case 2 空缺） */
+    /* 遥测 6 拍轮转；case 2 为 0xE1 系统信息帧，每 25 轮一次（约 600ms）——
+       与其他帧同构：写进 ACK 槽位活 4ms 等 RC 包来取，送达率约 20%，信息帧慢一点没关系 */
     s_tx_cnt++;
     switch (s_tx_cnt)
     {
         case 1:
             ANO_DT_Send_Status(-s_angle.roll, s_angle.pitch, -s_angle.yaw, (int32_t)(Control.control_high * 100.0f), Control.height_lock, Remote_Is_Unlocked());
+            break;
+        case 2:
+            if (++s_info_div >= 25U)
+            {
+                s_info_div = 0U;
+                uint8_t sensor_mask = 0x03U; // 能跑起来说明 MPU6050/气压计初始化已过（失败会进 Error_Loop）
+                if (!Flow_Error) sensor_mask |= 0x04U;
+                uint8_t ctrl_flags = 0U;
+                if (Control.height_lock)  ctrl_flags |= 0x01U; // bit0 定高
+                if (Battery_Is_Low())     ctrl_flags |= 0x02U; // bit1 低电压
+                if (Control.pos_hold)     ctrl_flags |= 0x04U; // bit2 定点（光流位置环接管）
+                if (Control.headless)     ctrl_flags |= 0x08U; // bit3 无头
+                if (Control.throw_active) ctrl_flags |= 0x10U; // bit4 抛飞
+                ANO_DT_Send_Sysinfo(sensor_mask, ctrl_flags);
+            }
             break;
         case 3:
             ANO_DT_Send_RC_Data();

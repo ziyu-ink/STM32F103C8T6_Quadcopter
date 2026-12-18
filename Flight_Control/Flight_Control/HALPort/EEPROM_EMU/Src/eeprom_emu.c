@@ -98,9 +98,9 @@ static uint8_t EEPROM_Erase_Page(uint32_t page_addr)
     FLASH_EraseInitTypeDef erase = {0}; // erase：页擦除配置
     uint32_t page_error = 0; // page_error：擦除出错页号
 
-    erase.TypeErase = FLASH_TYPEERASE_PAGES;
-    erase.PageAddress = page_addr;
-    erase.NbPages = 1;
+    erase.TypeErase = FLASH_TYPEERASE_PAGES; // 按页擦除
+    erase.PageAddress = page_addr; // 要擦除的页起始地址
+    erase.NbPages = 1; // 擦除 1 页
 
     if (HAL_FLASH_Unlock() != HAL_OK)
     {

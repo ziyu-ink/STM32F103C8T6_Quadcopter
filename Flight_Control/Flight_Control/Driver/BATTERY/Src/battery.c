@@ -9,6 +9,9 @@
 #define ADC_MAX_VALUE 4096
 // BATTERY_DIVIDER：分压比
 #define BATTERY_DIVIDER 2
+// BATTERY_CAL_NUM/DEN：实测校准系数（2026-12-18 标定：实量 4120mV，显示 4026mV）
+#define BATTERY_CAL_NUM 4120
+#define BATTERY_CAL_DEN  4026
 // FILTER_WEIGHT：一阶低通权重
 #define FILTER_WEIGHT 0.2f
 
@@ -64,7 +67,7 @@ void Battery_Update(uint8_t flying)
 
     /* 换算：ADC 码值→电池电压(mV) */
     uint32_t sense_mv = (uint32_t)ADC_VREF_MV * adc / ADC_MAX_VALUE; // sense_mv：分压点电压
-    uint32_t batt_mv = sense_mv * BATTERY_DIVIDER; // batt_mv：实际电池电压
+    uint32_t batt_mv = sense_mv * BATTERY_DIVIDER * BATTERY_CAL_NUM / BATTERY_CAL_DEN; // batt_mv：实际电池电压
     /* 一阶低通滤波：让电压值平滑逼近新目标，抑制读数抖动 */
     // 公式：filtered = 旧值 + 权重 * (新值 - 旧值)；差值用 int32_t 计算，避免无符号减法下溢；权重 FILTER_WEIGHT 是小于 1 的浮点数
     // filtered：低通滤波结果

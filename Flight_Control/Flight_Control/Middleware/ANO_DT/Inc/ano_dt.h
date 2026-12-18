@@ -114,6 +114,15 @@ void ANO_DT_Send_Senser2(int32_t bar_alt, uint16_t csb_alt);
 void ANO_DT_Send_Speed(int16_t x, int16_t y, int16_t z);
 
 /**
+ * @brief  发 0xE1 系统信息帧
+ * @param  sensor_mask bit0 MPU6050 bit1 气压计 bit2 光流
+ * @param  ctrl_flags bit0 定高 bit1 低电压 bit2 定点 bit3 无头 bit4 抛飞（遥控器按位显示模式词）
+ * @retval 无
+ * @note   版本/构建日期/芯片/传感器健康/控制状态，载荷 11 字节
+ */
+void ANO_DT_Send_Sysinfo(uint8_t sensor_mask, uint8_t ctrl_flags);
+
+/**
  * @brief  发 0x10~0x15 PID 参数回显帧（9 个 int16 ×1000，大端）
  * @param  group 功能字 0x10~0x15
  * @param  pid9 9 个已编码的 int16（kp/ki/kd × 3 组）

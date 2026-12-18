@@ -10,7 +10,7 @@ void DWT_Init(void)
 {
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // 使能 DWT 的跟踪功能（TRCENA 位）；CoreDebug 是 CMSIS 定义的结构体，DEMCR 是调试异常监控控制寄存器，只有 TRCENA 置 1，DWT 的 CYCCNT 才会工作。
 
-    DWT->CYCCNT= 0; // 清零周期计数器，从 0 开始计数
+    DWT->CYCCNT = 0; // 清零周期计数器，从 0 开始计数
 
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // 使能周期计数器（CYCCNTENA 位），DWT->CTRL 是 DWT 控制寄存器，CYCCNTENA 置 1 后 CYCCNT 开始累加。
 
@@ -20,7 +20,7 @@ void DWT_Init(void)
 /* DWT_Get_Time_us：返回自 CYCCNT 清零起累计的微秒数（CYCCNT/(HCLK/1e6)；32 位约 59.65s 回绕） */
 uint32_t DWT_Get_Time_us(void)
 {
-    return (DWT->CYCCNT / s_dwt_ticks_per_us); // 返回 DWT_Get_Time_us
+    return (DWT->CYCCNT / s_dwt_ticks_per_us); // 周期数 ÷ 每微秒周期数 = 微秒数
 }
 
 /* DWT_Delay_us：等待指定微秒数 */

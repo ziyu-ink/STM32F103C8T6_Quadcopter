@@ -17,9 +17,9 @@
 - **整机操作说明**：[`使用说明书.md`](../使用说明书.md)。
 - **规划中的内容**：原理图、PCB、学习笔记（见文末「路线图」）。
 
-代码规模：应用部分 87 个 `.c/.h`，10,606 行；另有 ST 官方 HAL/CMSIS 77 个源文件原样引入。
+代码规模：应用部分 87 个 `.c/.h`，10,586 行（Core / Driver / HALPort / Middleware，不含应用目录里的 3 个 CubeMX 标准文件）；另有 ST 官方 HAL/CMSIS 77 个源文件原样引入。
 
-资源占用（Debug 构建实测）：**FLASH 59,636 B / 64 KB（91.0%）**，**RAM 4,128 B / 20 KB（20.2%）**。Flash 余量只剩约 5.9 KB，加功能前先算一下空间。
+资源占用（Debug 构建实测，2026-12-19）：**FLASH 62,548 B / 64 KB（95.44%）**，**RAM 4,184 B / 20 KB（20.43%）**。Flash 余量只剩约 2.9 KB，加功能前先算一下空间。
 
 ---
 
@@ -47,8 +47,8 @@ Flight_Control/                    ← 本目录（飞控项目）
 ├── 四轴飞控设计笔记.xmind        设计说明：为什么这么写（需 XMind 打开）
 └── Flight_Control/             固件工程
     ├── Core/                   CubeMX 生成：main.c、时钟、各外设 Init、中断（23 个文件）
-    ├── Driver/                 自写外设驱动：MPU6050、SPL06、NRF24L01、MOTOR、BATTERY（12）
-    ├── HALPort/                端口适配：PWM/SPI/I2C_SOFT/UART1/ADC/IWDG/DWT/LED/EEPROM（20）
+    ├── Driver/                 自写外设驱动：MPU6050、SPL06、NRF24L01、MOTOR、BATTERY（10）
+    ├── HALPort/                端口适配：PWM/SPI/I2C_SOFT/UART1/ADC/IWDG/DWT/LED/EEPROM/DEBUG（22）
     ├── Middleware/             算法与业务：APP、SCHEDULER、CONTROL、PID、IMU、FLOW、
     │                           REMOTE、ANO_DT、ANO_PARAM、LED_CTRL、FILTER…（32）
     ├── Drivers/                ST 官方 HAL + CMSIS，不要改
@@ -73,7 +73,7 @@ Flight_Control/                    ← 本目录（飞控项目）
 | PMW3901 光流 | USART1，单字节中断 | 19200 8N1，11 字节帧，`qual ≥ 25` 才算有效 |
 | 调试打印 | USART2 | 115200；`printf` 已开 `-u _printf_float` 支持 `%f` |
 | 四路电机 | TIM2_CH1/2=PA0/PA1，TIM3_CH1/2=PB4/PB5（部分重映射） | PSC=3、ARR=999 → 18 kHz（推算），占空比 0~1000 |
-| 电池采样 | ADC1_IN8=PB0 + DMA 循环 | 12 bit，分压 1/2，采样 55.5 周期 |
+| 电池采样 | ADC1_IN8=PB0 + DMA 循环 | 12 bit，分压 1/2，采样 55.5 周期；电压标定系数 4120/4026（2026-12-18 实测） |
 | 独立看门狗 | IWDG | PSC=64、Reload=625（LSI 40 kHz 时约 1 s，推算） |
 | 参数存储 | 内部 Flash 末两页 Page62/63 | 26 个 `uint16` 虚拟地址（0~23 PID、24/25 配平），双页轮换磨损均衡 |
 
@@ -107,7 +107,7 @@ ST HAL + CMSIS → TIMx->CCR / GPIOx->BSRR
 | 档位 | 阈值（2ms 计数） | 任务 | 做什么 |
 |---|---|---|---|
 | 2 ms | 1 | `Task_2ms` | 喂狗 → 读 MPU6050 → 姿态串级 PID → 混控 → 写 CCR |
-| 4 ms | 2 | `Task_4ms` | NRF 收包 + 功能字分发 + 模式状态机 + 遥测 6 拍轮转 |
+| 4 ms | 2 | `Task_4ms` | NRF 收包 + 功能字分发 + 模式状态机 + 遥测 6 拍轮转（case 2 = 0xE1 系统信息帧，每 25 轮 ≈ 600ms） |
 | 6 ms | 3 | `Task_6ms` | 四元数 + Mahony 姿态解算（全固件唯一写 `s_angle` 的地方） |
 | 10 ms | 5 | `Task_10ms` | 遥控解析、气压、光流、定点、高度、缓降、0x02 帧回发 |
 | 50 ms | 25 | `Task_50ms` | 电池低压迟滞判定、校准命令、LED 状态机 |
@@ -183,7 +183,7 @@ cmake --build --preset Debug
 上电（或复位）会先打印一行版本横幅：
 
 ```
-=== STM32F103C8T6 Quadcopter  FW v0.13.0 ===
+=== STM32F103C8T6 Quadcopter  FW v0.0.0 ===
 ```
 
 版本号在 `Flight_Control/Middleware/APP/Inc/fw_version.h` 里手动维护，改功能/修 bug 时递增；1 秒调试行的行尾也有 `fw=`。
@@ -229,6 +229,8 @@ arm-none-eabi-objcopy -O binary build/Debug/Flight_Control.elf build/Debug/Fligh
 - 光流 `cpi` 固定按 50 cm 标定高度换算（≈0.1066 cm/LSB），与厂家 `flow.c` 一致（厂家把“按实际高度换算”那行注释掉了）。
 - 姿态的“水平”参考由首帧加速度直接初始化、之后由 Mahony 用重力持续修正，开机只要求静止、不要求放平；加计 `ax/ay` 的固定残余（芯片零偏 + 安装倾斜）由遥控器微调补偿。
 - **低空地面效应**：离地一个桨径（5 寸约 12.7 cm）以内，推力变大、气压高度被桨流污染、光流位移失真；20 cm 以下没有光流定点，只剩姿态保持，0.5° 的固定偏置就会变成漂移。起降时快速通过低空段、别在 20 cm 以下悬停/定点，气压计加海绵隔离，桨先做平衡。
+- **遥控帧通道顺序是 ANO 标准序**：ch2=ROLL 在偏移 8、ch3=PITCH 在偏移 10（`ano_dt.c` 的 `ANO_DT_Parse`）；不要把这两个对调。
+- **0xE1 的 `ctrl_flags` 位序要和遥控器界面一致**：bit0 定高、bit1 低电压、bit2 定点（`Control.pos_hold`）、bit3 无头、bit4 抛飞；遥控器按这 5 位显示模式词。
 
 ---
 

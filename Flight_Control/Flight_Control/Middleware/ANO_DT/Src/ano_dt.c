@@ -1,4 +1,5 @@
 #include "ano_dt.h"
+#include "fw_version.h" // 固件版本宏（FW_VER_*/FW_BUILD_*），0xE1 系统信息帧用
 #include <stdint.h>
 #include <stddef.h>
 
@@ -7,7 +8,6 @@ Remote_t Remote = {0}; // Remote：解析出的遥控通道数据
 static uint8_t s_tx_buf[ANO_DT_TX_BUF_SIZE] = {0}; // 组帧缓冲
 static ANO_DT_Tx_Hook_t s_tx_hook = NULL; // 发送回调（static 零初始化 = 未注册）
 static uint8_t s_cal_req = 0U; // s_cal_req：校准请求暂存
-
 
 /**
  * @brief  限制范围
@@ -205,6 +205,25 @@ void ANO_DT_Send_Speed(int16_t x, int16_t y, int16_t z)
     ANO_DT_Flush_Frame(cnt);
 }
 
+/* 发 0xE1 系统信息帧：版本/构建日期/芯片/传感器健康/控制状态，载荷 11 字节 */
+void ANO_DT_Send_Sysinfo(uint8_t sensor_mask, uint8_t ctrl_flags)
+{
+    uint8_t cnt = ANO_DT_Begin_Frame(0xE1U); // cnt：组帧写入下标
+
+    s_tx_buf[cnt++] = FW_VER_MAJOR;
+    s_tx_buf[cnt++] = FW_VER_MINOR;
+    s_tx_buf[cnt++] = FW_VER_PATCH;
+    s_tx_buf[cnt++] = FW_BUILD_DAY;
+    s_tx_buf[cnt++] = FW_BUILD_MONTH;
+    s_tx_buf[cnt++] = FW_BUILD_YEAR;
+    s_tx_buf[cnt++] = 1U; // mcu_id：1 = STM32F103C8T6
+    cnt = ANO_DT_Put_U16(cnt, *(volatile uint16_t *)0x1FFFF7E0U); // 出厂烧录的 FLASH 容量 KB
+    s_tx_buf[cnt++] = sensor_mask; // bit0 MPU6050 bit1 气压计 bit2 光流
+    s_tx_buf[cnt++] = ctrl_flags;  // bit0 定高定点 bit1 低电压 bit2 光流参与
+
+    ANO_DT_Flush_Frame(cnt);
+}
+
 /* 发 0x10~0x15 PID 回显帧 */
 void ANO_DT_Send_PID(uint8_t group, const int16_t *pid9)
 {
@@ -281,8 +300,8 @@ uint8_t ANO_DT_Parse(uint8_t *buf, uint8_t num)
     /* 解析 10 通道大端值并限幅至 1000~2000 */
     Remote.thrust = ANO_Limit(ANO_Get_Channel(buf, 4), 1000, 2000);
     Remote.yaw = ANO_Limit(ANO_Get_Channel(buf, 6), 1000, 2000);
-    Remote.pitch = ANO_Limit(ANO_Get_Channel(buf, 8), 1000, 2000);
-    Remote.roll = ANO_Limit(ANO_Get_Channel(buf, 10), 1000, 2000);
+    Remote.roll = ANO_Limit(ANO_Get_Channel(buf, 8), 1000, 2000); // ANO 标准序：ch2=ROLL@8
+    Remote.pitch = ANO_Limit(ANO_Get_Channel(buf, 10), 1000, 2000); // ANO 标准序：ch3=PITCH@10
     Remote.aux1 = ANO_Limit(ANO_Get_Channel(buf, 12), 1000, 2000);
     Remote.aux2 = ANO_Limit(ANO_Get_Channel(buf, 14), 1000, 2000);
     Remote.aux3 = ANO_Limit(ANO_Get_Channel(buf, 16), 1000, 2000);

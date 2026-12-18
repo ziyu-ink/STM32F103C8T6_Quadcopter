@@ -25,21 +25,21 @@
  * @brief  EEPROM 仿真初始化：根据两页状态修复异常并返回可用状态
  * @retval 1 成功；0 失败
  * @note   覆盖的分支：
- *         - 双页 ERASED（首次上电）        → 擦两页并标记 PAGE0 VALID
- *         - PAGE0 擦除、PAGE1 VALID        → 确保 PAGE0 是擦除态
- *         - PAGE0 擦除、PAGE1 RECEIVE      → 标记 PAGE1 VALID（搬运已完成但状态未落定）
- *         - PAGE0 RECEIVE、PAGE1 VALID     → 搬运 PAGE1→PAGE0（纯搬运）
- *         - PAGE0 RECEIVE、PAGE1 擦除      → 标记 PAGE0 VALID
+ *         - 双页 ERASED（首次上电） → 擦两页并标记 PAGE0 VALID
+ *         - PAGE0 擦除、PAGE1 VALID → 确保 PAGE0 是擦除态
+ *         - PAGE0 擦除、PAGE1 RECEIVE → 标记 PAGE1 VALID（搬运已完成但状态未落定）
+ *         - PAGE0 RECEIVE、PAGE1 VALID → 搬运 PAGE1→PAGE0（纯搬运）
+ *         - PAGE0 RECEIVE、PAGE1 擦除 → 标记 PAGE0 VALID
  *         - PAGE0 VALID（任意 PAGE1 状态） → 擦 PAGE1（含残留的 RECEIVE/VALID）
- *         - 双 RECEIVE / 未知组合         → 全擦后标记 PAGE0 VALID
+ *         - 双 RECEIVE / 未知组合 → 全擦后标记 PAGE0 VALID
  *         建议在系统启动、其它外设初始化前调用一次
  */
 uint8_t EEPROM_Emu_Init(void);
 
 /**
  * @brief  读取某虚拟地址的最新值
- * @param  virt_addr  虚拟地址（0 ~ NUMB_OF_VAR-1）
- * @param  pData      [out] 读到的 16 bit 数据
+ * @param  virt_addr 虚拟地址（0 ~ NUMB_OF_VAR-1）
+ * @param  pData 读到的 16 bit 数据
  * @retval 1 找到；0 未找到或参数错误
  * @note   参数非法 → EEPROM_ERROR_BAD_ARG；无有效页 → EEPROM_ERROR_NO_PAGE；
  *         地址未写过 → 返回 0（建议由调用方给默认值）
