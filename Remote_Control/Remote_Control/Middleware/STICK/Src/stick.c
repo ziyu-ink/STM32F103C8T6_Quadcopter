@@ -218,7 +218,7 @@ void STICK_Task(uint32_t now_ms)
                     g_param.offset_pitch -= TRIM_STEP;
                     break;
                 case KEY_4:
-                    g_param.offset_roll += TRIM_STEP;
+                    g_param.offset_roll -= TRIM_STEP;
                     break;
                 case KEY_5:
                     g_param.offset_pitch += TRIM_STEP;

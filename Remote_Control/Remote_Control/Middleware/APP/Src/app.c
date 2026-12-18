@@ -73,6 +73,17 @@ void APP_Task(void)
     {
         tick_20ms = DWT_Get_Ms();
         NRF_LINK_Task(DWT_Get_Ms());
+
+        /* 蓝灯 = 链路连接状态：500ms 内收到过合法回传帧就亮，断链灭 */
+        if (NRF_LINK_Is_Connected())
+        {
+            LED_Set(LED_Blue);
+        }
+        else
+        {
+            LED_Reset(LED_Blue);
+        }
+
         UI_Task(DWT_Get_Ms());
     }
 
