@@ -81,8 +81,8 @@ static void Task_2ms(void)
  *             0x10~0x15 / 0xE0 → ANO_Param_Parse（在线调参/恢复默认）
  *             其余功能字丢弃；
  *          2) 模式状态机 Control_Mode_Update 依赖 s_mpu 与 s_angle；
- *          3) 遥测按 s_tx_cnt 1~6 轮发，6 拍=24ms 一个完整周期，
- *             其中 case 2 空缺，实际每轮发 5 帧。
+ *          3) 遥测按 s_tx_cnt 1~6 轮发，6 拍=24ms 一个完整周期；
+ *             case 2 为 0xE1 系统信息帧，每 25 轮发一次（约 600ms）。
  */
 static void Task_4ms(void)
 {
