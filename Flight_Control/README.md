@@ -121,7 +121,7 @@ ST HAL + CMSIS → TIMx->CCR / GPIOx->BSRR
 
 - **3 组串级 PID，共 12 个环**：姿态（角度→角速度，6 个）、高度（位置→速度，2 个）、光流定点（位置→速度，4 个）。
 - **`ki` 全为 0**：纯 P / PD，没有积分抗静差；缓降另有一个私有环（`kp=1.0 / ki=0.25 / kd=0`），不在参数表里。
-- **状态机命名**：每个状态机都有自己的枚举，定义在各自的 `.c` 文件里，共同的骨架是 `IDLE → 中间态 → RUN → EXIT`：
+- **状态机命名**：每个状态机都有自己的枚举，定义在各自的 `.c` 文件里；前五个共用 `IDLE → 中间态 → RUN → EXIT` 骨架，配平是独立的 8 态采样流程：
 
 | 状态机 | 文件 | 状态序列 |
 |---|---|---|
@@ -130,6 +130,7 @@ ST HAL + CMSIS → TIMx->CCR / GPIOx->BSRR
 | 定高 | `control_height.c` | `HGT_IDLE` → `HGT_READY`（记录油门保持值）→ `HGT_RUN` → `HGT_EXIT` |
 | 缓降 | `control_descent.c` | `DESC_IDLE` → `DESC_ACTIVE` → `DESC_DONE` |
 | 解锁 | `remote.c` | `RMT_IDLE` → `RMT_WAIT_HIGH` → `RMT_WAIT_LOW` → `RMT_ARM` → `RMT_RUN` → `RMT_EXIT` |
+| 配平 | `control_trim.c` | `TRIM_IDLE` → `TRIM_SETTLE1` → `TRIM_SAMPLE1` → `TRIM_ROTATE` → `TRIM_SETTLE2` → `TRIM_SAMPLE2` → `TRIM_DONE`（失败走 `TRIM_FAIL`） |
 
 - **混控矩阵**（X 型四轴，对角同转向）：
 
@@ -206,7 +207,7 @@ arm-none-eabi-objcopy -O binary build/Debug/Flight_Control.elf build/Debug/Fligh
 1. `Core/Src/main.c` — 时钟怎么配、外设 Init 顺序、主循环只有一句 `Scheduler_Run()`。
 2. `Middleware/APP/Src/app.c` — 初始化链的依赖顺序都在这（先 I2C 才能 Init MPU6050，先 NRF 才能注册发送钩子）。
 3. `Middleware/SCHEDULER/Src/scheduler.c` — 6 档任务怎么分派。
-4. `Middleware/CONTROL/Inc/control.h` — **先读文件头注释**：五个状态机的命名约定、全部阈值宏、每个函数的调用节拍与 `dt`。
+4. `Middleware/CONTROL/Inc/control.h` — **先读文件头注释**：六个状态机的命名约定、全部阈值宏、每个函数的调用节拍与 `dt`。
 5. `Middleware/CONTROL/Src/control_attitude.c` → `control_mixer.c` — 串级怎么串、四路怎么算。
 6. `Driver/MOTOR/Src/motor.c` → `HALPort/PWM_PORT/Src/pwm_port.c` → `Core/Src/tim.c` — 最短的一条“到底”链：`duty → 通道映射 → __HAL_TIM_SET_COMPARE → TIM2->CCR1`。
 
@@ -238,7 +239,7 @@ arm-none-eabi-objcopy -O binary build/Debug/Flight_Control.elf build/Debug/Fligh
 
 - 每张图都是一个独立的 Archify HTML，用 `data:text/html;base64,…` 内嵌进页面（首屏那张不用 `loading="lazy"`，其余都懒加载），所以整页**不发任何网络请求**，断网也能看。
 - 页面底部有一行 **构建标记**（时间 + `v3-scroll-fix` 之类的版本名）。**看不到这一行就是你打开的是旧文件或浏览器缓存**，按 `Ctrl+F5`（手机上拉刷新）强制刷新。
-- 图里 `meta.repository.revision` 指向源码基线提交 `3d0522b`；页面文件本身在更晚的提交里，因此**页面所在 commit 与图内 revision 不同**是正常的。
+- 图里 `meta.repository.revision` 指向源码提交 `4fe2fef`（2026-12-19 重新生成）；页面文件本身在更晚的提交里，因此**页面所在 commit 与图内 revision 不同**是正常的。
 - 图里标「源码确证」的是直接读到的代码，标「推算」的是由代码常量算出的量（例如 PWM 频率、看门狗超时）。
 
 ---
