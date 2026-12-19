@@ -186,7 +186,7 @@
       <div><dt>代码规模</dt><dd>应用代码 87 个 <code>.c/.h</code>，10,586 行（Core/Driver/HALPort/Middleware，不含 3 个 CubeMX 标准文件与 ST HAL/CMSIS）</dd></div>
       <div><dt>资源占用（Debug 实测，2026-12-19）</dt><dd>FLASH <b>62,724 B / 64 KB（95.71%）</b>，RAM <b>4,712 B / 20 KB（23.01%）</b>；EEPROM 占最后 2 KB（0x0800F800 起），代码上限 63,488 B，当前余量约 0.75 KB</dd></div>
       <div><dt>对应提交</dt><dd><code>4fe2fef</code>（当前飞控源码；最后一次改动是 Task_4ms 注释）。图内 meta 指向这个 revision，页面本身在其之后的提交里</dd></div>
-      <div><dt>近期新增（相对旧基线）</dt><dd>0xE1 系统信息帧；配平 <code>control_trim</code>（8 态）；电池标定 4120/4026；遥控帧 ROLL@8 / PITCH@10 按 ANO 标准序；DEBUG 移到 <code>HALPort</code></dd></div>
+      <div><dt>近期新增（相对旧基线）</dt><dd>0xE1 系统信息帧；配平 <code>control_trim</code>（8 态）；电池标定 4120/4026；遥控帧前后在偏移 8、左右在偏移 10；DEBUG 移到 <code>HALPort</code></dd></div>
     </dl>
 
     <p class="sub" style="margin-top:16px"><b>三层材料怎么配合：</b>「为什么这么写」在 <code>四轴飞控设计笔记.xmind</code>（CubeMX 的 11 步配置、构建模式取舍、每个模块的设计意图）→「谁跟谁连」在本页这 11 张图 →「一行一行怎么算」在源码的逐行注释里。<b>建议顺序：先 xmind，再本页，最后读代码。</b></p>
@@ -561,7 +561,7 @@
       <li><b>“光流 loc_x 应该来自 x 轴”</b> —— 按模块安装方向，<code>loc_x</code> 来自 <code>out_y_i</code>、<code>loc_y</code> 来自 <code>out_x_i</code>，不能“顺手改正”。</li>
       <li><b>“IMU 的 dt 随便填”</b> —— 它直接乘进四元数积分和 yaw 积分，改周期必须同步改它。</li>
       <li><b>“电调是 1000~2000 微秒”</b> —— 本工程是 18kHz、占空比 0~1000，不是标准电调脉宽。</li>
-      <li><b>“遥控帧里 ROLL/PITCH 在 ch2/ch3 可以随便放”</b> —— 不是：ANO 标准序是 ch2=ROLL 在偏移 8、ch3=PITCH 在偏移 10，飞控的 <code>ANO_DT_Parse</code> 按这个收。</li>
+      <li><b>“遥控帧里前后/左右在偏移 8/10 可以随便放”</b> —— 不是：本遥控器前后在偏移 8、左右在偏移 10，飞控的 <code>ANO_DT_Parse</code> 按这个收（偏移 8→pitch、偏移 10→roll）。</li>
       <li><b>“0xE1 的 ctrl_flags bit2 是‘光流正常’”</b> —— 不是：遥控器界面按 bit0 定高 / bit1 低电压 / bit2 定点 / bit3 无头 / bit4 抛飞 显示，飞控按这个位序发。</li>
       <li><b>“height_rate.measured 是 cm/s”</b> —— 不是：加速度项没乘 0.1196、dt 用 0.006，数值约为真实 cm/s 的 5 倍；高度环与缓降环增益都按这个尺度整定，改 dt 前要整体换算。</li>
       <li><b>“翻滚积分 0.04 是笔误”</b> —— 0.04 是 4ms 档（0.004）的 10 倍标度：阈值 1300° 约等于真实 130°，后段靠惯量完成。</li>

@@ -300,8 +300,8 @@ uint8_t ANO_DT_Parse(uint8_t *buf, uint8_t num)
     /* 解析 10 通道大端值并限幅至 1000~2000 */
     Remote.thrust = ANO_Limit(ANO_Get_Channel(buf, 4), 1000, 2000);
     Remote.yaw = ANO_Limit(ANO_Get_Channel(buf, 6), 1000, 2000);
-    Remote.roll = ANO_Limit(ANO_Get_Channel(buf, 8), 1000, 2000); // ANO 标准序：ch2=ROLL@8
-    Remote.pitch = ANO_Limit(ANO_Get_Channel(buf, 10), 1000, 2000); // ANO 标准序：ch3=PITCH@10
+    Remote.pitch = ANO_Limit(ANO_Get_Channel(buf, 8), 1000, 2000); // 偏移 8 → 俯仰（前后）
+    Remote.roll = ANO_Limit(ANO_Get_Channel(buf, 10), 1000, 2000); // 偏移 10 → 横滚（左右）
     Remote.aux1 = ANO_Limit(ANO_Get_Channel(buf, 12), 1000, 2000);
     Remote.aux2 = ANO_Limit(ANO_Get_Channel(buf, 14), 1000, 2000);
     Remote.aux3 = ANO_Limit(ANO_Get_Channel(buf, 16), 1000, 2000);

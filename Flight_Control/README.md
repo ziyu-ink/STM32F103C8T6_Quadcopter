@@ -230,8 +230,8 @@ arm-none-eabi-objcopy -O binary build/Debug/Flight_Control.elf build/Debug/Fligh
 - 光流 `cpi` 固定按 50 cm 标定高度换算（≈0.1066 cm/LSB），高度变化时不重新换算。
 - 姿态的“水平”参考由首帧加速度直接初始化、之后由 Mahony 用重力持续修正，开机只要求静止、不要求放平；加计 `ax/ay` 的固定残余（芯片零偏 + 安装倾斜）由遥控器微调补偿。
 - **低空地面效应**：离地一个桨径（5 寸约 12.7 cm）以内，推力变大、气压高度被桨流污染、光流位移失真；20 cm 以下没有光流定点，只剩姿态保持，0.5° 的固定偏置就会变成漂移。起降时快速通过低空段、别在 20 cm 以下悬停/定点，气压计加海绵隔离，桨先做平衡。
-- **遥控帧通道顺序是 ANO 标准序**：ch2=ROLL 在偏移 8、ch3=PITCH 在偏移 10（`ano_dt.c` 的 `ANO_DT_Parse`）；不要把这两个对调，否则前后和左右会互换（2026-12-11 已按遥控器实际顺序对齐）。
-- **方向链（2026-12-19 核对）**：遥控器 PA0=THR、PA1=YAW、PA2=PITCH、PA3=ROL（ROL 反向 2000−ADC/4），帧序 THR YAW ROL PIT AUX1~6；飞控期望角 pitch 取负、roll 取正（无头再乘 1.50 后按航向旋转）；IMU 角度方向、roll→RateX / pitch→RateY / yaw→RateZ 串级、混控矩阵（+X−Y+Z / +X+Y−Z / −X+Y+Z / −X−Y−Z）、电机引脚（TIM2_CH1/2 PA0/PA1 + TIM3_CH1/2 PB4/PB5）都按这个链走；光流比例 0.06、修正角限幅 ±10°。
+- **遥控帧的俯仰/横滚通道**：本遥控器把前后（pitch）放在偏移 8、左右（roll）放在偏移 10；`ano_dt.c` 的 `ANO_DT_Parse` 按这个收（偏移 8→`Remote.pitch`、偏移 10→`Remote.roll`）。改这个顺序会让前后和左右互换。
+- **方向链（2026-12-19 核对）**：遥控器 PA0=THR、PA1=YAW，右摇杆两路在帧内偏移 8/10；飞控按偏移 8→pitch（前后）、偏移 10→roll（左右）解析。飞控期望角 pitch 取负、roll 取正（无头再乘 1.50 后按航向旋转）；IMU 角度方向、roll→RateX / pitch→RateY / yaw→RateZ 串级、混控矩阵（+X−Y+Z / +X+Y−Z / −X+Y+Z / −X−Y−Z）、电机引脚（TIM2_CH1/2 PA0/PA1 + TIM3_CH1/2 PB4/PB5）都按这个链走；光流比例 0.06、修正角限幅 ±10°。
 - **0xE1 的 `ctrl_flags` 位序要和遥控器界面一致**：bit0 定高、bit1 低电压、bit2 定点（`Control.pos_hold`）、bit3 无头、bit4 抛飞；遥控器按这 5 位显示模式词。
 - **0x05 健康位图**：bit0 MPU6050、bit1 气压计（能跑到这里即在线）、bit2 链路、bit3 超声波（未使用）、bit4 Locat/位置、bit5 低电压、bit6 光流；本机只有光流一个位置源，bit4 与 bit6 同源同值。
 - **低压没有“无效下限”**：滤波后电压低于阈值即报警（地面 3700/3750 mV、飞行 3400/3500 mV，带迟滞去抖）；ADC 读到 0 V 也会报低压。
