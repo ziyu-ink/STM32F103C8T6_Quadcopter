@@ -12,6 +12,7 @@
 #include "spl06.h"
 #include "fw_version.h"
 #include "control_trim.h"
+#include "my_math.h"
 #include "battery.h"
 #include "led_ctrl.h"
 #include <stdint.h>
@@ -48,6 +49,7 @@ static uint32_t s_cnt_10ms = 0; // s_cnt_10ms：10ms 档计数
 static uint32_t s_cnt_50ms = 0; // s_cnt_50ms：50ms 档计数
 static uint32_t s_cnt_1000ms = 0; // s_cnt_1000ms：1000ms 档计数
 static uint32_t s_last_tick_us = 0; // s_last_tick_us：上一节拍时刻(us)
+static uint32_t s_overrun_cnt = 0; // s_overrun_cnt：节拍超载（落后≥1 拍被重锚）累计次数
 
 static MPU6050_Data_t s_mpu = {0}; // s_mpu：全局 MPU 数据
 static float s_p = 0.0f, s_t = 0.0f; // s_p：气压(Pa)，s_t：温度
@@ -139,8 +141,8 @@ static void Task_4ms(void)
             break;
         case 4:
             {
-                uint16_t health = 0U; // health：健康状态位图
-                /* 固定位置 1、2 位 */
+                uint16_t health = 0U; // health：健康状态位图（与厂家 0x05 帧一致：bit0 MPU、bit1 SPL06、bit2 NRF/链路、bit3 超声波、bit4 Locat、bit5 低压、bit6 光流）
+                /* 固定位置 1、2 位：MPU6050 / 气压计初始化失败会进 Error_Loop，能跑到这里就是在线 */
                 health |= 0x0001U;
                 health |= 0x0002U;
                 if (Remote.connected && !Remote_Is_Failsafe_Locked())
@@ -149,21 +151,18 @@ static void Task_4ms(void)
                 }
                 if (!Flow_Error)
                 {
-                    health |= 0x0010U;
+                    health |= 0x0010U; // bit4 Locat：位置数据在线（本机只有光流一个位置源，和 bit6 同源）
+                    health |= 0x0040U; // bit6 光流：在线
                 }
                 if (Battery_Is_Low())
                 {
                     health |= 0x0020U;
                 }
-                if (!Flow_Error)
-                {
-                    health |= 0x0040U;
-                }
                 ANO_DT_Send_Power((uint16_t)(Battery_Get_Voltage_mV() / 10U), (uint16_t)Remote.aux5, 1U, Remote_Get_Ssi(), health, Control.height_lock);
             }
             break;
         case 5:
-            ANO_DT_Send_Senser2((int32_t)Control.baro_height, (uint16_t)Control.control_high);
+            ANO_DT_Send_Senser2((int32_t)Control.baro_height, (uint16_t)LIMIT(Control.control_high, 0.0f, 65535.0f));
             break;
         case 6:
             ANO_DT_Send_Speed((int16_t)Flow_Pixel.loc_x, (int16_t)Flow_Pixel.loc_y, (int16_t)Control.baro_height);
@@ -245,23 +244,48 @@ static void Task_50ms(void)
     LED_Ctrl_Update();
 }
 
+/* s_log_stage：1s 日志分段进度（0=空闲，1=待发第 2 段，2=待发第 3 段） */
+static uint8_t s_log_stage = 0U;
+
 /**
- * @brief  1000ms 任务：链路统计刷新 + 串口打印调试信息
+ * @brief  1000ms 任务：链路统计刷新 + 串口打印调试信息（第 1 段）
  * @param  无
  * @retval 无
  * @note   Remote_Ssi_Latch 锁存上一秒遥控有效帧数；Flow_Update_Link_Status
  *         统计光流有效帧数；printf 输出关键状态供地面观察，其中 rc=R,P,Y 是
  *         遥控器横滚/俯仰/偏航三通道的原始值（1000~2000），松杆时应为 1500；
  *         h 是控制采用的相对高度（cm，光流高度优先，否则气压），bh 是融合后
- *         的气压高度（cm）；行尾 fw= 是固件版本号。
+ *         的气压高度（cm）；ovr 是节拍超载累计次数；行尾 fw= 是固件版本号。
+ *         整行太长（软浮点格式化+发送），拆成 3 段，后两段由 Task_Debug_LogNext
+ *         在随后两拍各发一段，避免把同一拍卡太久。
  */
 static void Task_1000ms(void)
 {
-    /* 链路统计刷新 + 调试打印 */
+    /* 链路统计刷新 + 调试打印（第 1 段） */
     Remote_Ssi_Latch();
     Flow_Update_Link_Status();
 
-    printf("bat=%umV rc=%d,%d,%d thr=%d p=%.1f t=%.1f h=%.1f bh=%.1f roll=%.1f pitch=%.1f yaw=%.1f accz=%.1f accm=%.1f flow=%u loc=%.2f,%.2f unlock=%u rf=%u tt=%d hout=%.1f hl=%u dsc=%u dthr=%d fw=%s\r\n", Battery_Get_Voltage_mV(), Remote.roll, Remote.pitch, Remote.yaw, Remote.thrust, s_p, s_t, Control.control_high, Control.baro_height, s_angle.roll, s_angle.pitch, s_angle.yaw, IMU_Get_AccZ(), IMU_Get_AccZ_Throw(&s_mpu), Flow_Get_Ssi(), Flow_Pixel.loc_x, Flow_Pixel.loc_y, Remote_Is_Unlocked(), Remote_Get_Ssi(), Control.thr_temp, Control.pid_height_rate.out, Control.height_lock, Control.descent_active, Control.descent_thr, FW_VERSION_STR);
+    printf("bat=%umV rc=%d,%d,%d thr=%d p=%.1f t=%.1f h=%.1f bh=%.1f ", Battery_Get_Voltage_mV(), Remote.roll, Remote.pitch, Remote.yaw, Remote.thrust, s_p, s_t, Control.control_high, Control.baro_height);
+    s_log_stage = 1U;
+}
+
+/**
+ * @brief  1s 日志续发：每拍只发一段（第 2 段 / 第 3 段），无入参无返回
+ * @retval 无
+ * @note   由 Scheduler_Run 每拍开头调用，避免和 Task_1000ms 同拍连续发两段
+ */
+static void Task_Debug_LogNext(void)
+{
+    if (s_log_stage == 1U)
+    {
+        printf("roll=%.1f pitch=%.1f yaw=%.1f accz=%.1f accm=%.1f flow=%u loc=%.2f,%.2f ", s_angle.roll, s_angle.pitch, s_angle.yaw, IMU_Get_AccZ(), IMU_Get_AccZ_Throw(&s_mpu), Flow_Get_Ssi(), Flow_Pixel.loc_x, Flow_Pixel.loc_y);
+        s_log_stage = 2U;
+    }
+    else if (s_log_stage == 2U)
+    {
+        printf("unlock=%u rf=%u tt=%d hout=%.1f hl=%u dsc=%u dthr=%d ovr=%lu fw=%s\r\n", Remote_Is_Unlocked(), Remote_Get_Ssi(), Control.thr_temp, Control.pid_height_rate.out, Control.height_lock, Control.descent_active, Control.descent_thr, (unsigned long)s_overrun_cnt, FW_VERSION_STR);
+        s_log_stage = 0U;
+    }
 }
 
 /* Scheduler_Init：计数器清零 + 取起始节拍时刻 */
@@ -281,7 +305,16 @@ void Scheduler_Run(void)
     {
         return;
     }
-    s_last_tick_us = now;
+    /* 按节拍推进时间基准（保持相位，不因任务耗时累积慢走）；落后超过一拍说明任务已超载，记一次并重锚 */
+    s_last_tick_us += TICK_PERIOD_US;
+    if ((now - s_last_tick_us) >= TICK_PERIOD_US)
+    {
+        s_overrun_cnt++;
+        s_last_tick_us = now;
+    }
+
+    /* 1s 日志续发：每拍最多发一段（后两段），把长行的格式化/发送摊到几拍里 */
+    Task_Debug_LogNext();
 
     /* 满一拍：6 档计数器同步自增 */
     s_cnt_2ms++;

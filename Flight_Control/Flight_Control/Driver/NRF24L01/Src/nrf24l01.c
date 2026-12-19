@@ -10,7 +10,7 @@
 #define NRF24L01_CMD_READ_RX_PAYLOAD_WIDTH 0x60 // 读 RX 载荷宽度
 #define NRF24L01_CMD_READ_RX_PAYLOAD 0x61 // 读 RX 载荷（1~32字节）
 #define NRF24L01_CMD_WRITE_TX_PAYLOAD 0xA0 // 写 TX 载荷（1~32字节）
-#define NRF24L01_CMD_WRITE_TX_PAYLOAD_NOACK 0xA8 // 写 ACK 载荷（pipe 0）：PRX 预载给 PTX 的自动应答载荷（命令字实为 W_ACK_PAYLOAD；真正的不应答 TX 是 0xB0，本工程不使用）
+#define NRF24L01_CMD_W_ACK_PAYLOAD_P0 0xA8 // 给 pipe0 装 ACK 载荷：收到遥控包时随 ACK 自动回发（真正的不应答 TX 是 0xB0，本工程不使用）
 #define NRF24L01_CMD_FLUSH_TX 0xE1 // 清空 TX FIFO
 #define NRF24L01_CMD_FLUSH_RX 0xE2 // 清空 RX FIFO
 #define NRF24L01_CMD_REUSE_TX_PAYLOAD 0xE3 // 重用最后一次传输的载荷数据，无需重新写入
@@ -37,6 +37,7 @@
 #define NRF24L01_STATUS_MAX_RT 0x10 // 达到最大重发次数中断
 #define NRF24L01_STATUS_TX_DATA_SEND 0x20 // 数据发送完成中断
 #define NRF24L01_STATUS_RX_DATA_READY 0x40 // 数据接收完成中断
+#define NRF24L01_FIFO_STATUS_RX_EMPTY 0x01 // FIFO_STATUS bit0：RX FIFO 空
 
 #define NRF24L01_ADDR_WIDTH 5 // 地址宽度 （ 5 字节）
 
@@ -240,11 +241,12 @@ uint8_t NRF24L01_Init(void)
 /* NRF24L01_Rx_Packet：读一包到 buf（支持动态载荷），返回实际字节数；0=无数据/异常 */
 uint8_t NRF24L01_Rx_Packet(uint8_t *buf)
 {
-    uint8_t status = 0, len = 0; // status：STATUS 值；len：载荷长度
+    uint8_t len = 0; // len：载荷长度
 
-    status = NRF24L01_Read_Register(NRF24L01_REG_STATUS); // 读状态寄存器
-    if ((status & NRF24L01_STATUS_RX_DATA_READY) == 0)
+    /* RX_DR 不会自动清零：先看 RX FIFO 是否为空，空则清掉残留标志直接返回 */
+    if ((NRF24L01_Read_Register(NRF24L01_REG_FIFO_STATUS) & NRF24L01_FIFO_STATUS_RX_EMPTY) != 0)
     {
+        NRF24L01_Write_Register(NRF24L01_REG_STATUS, NRF24L01_STATUS_RX_DATA_READY); /* 写1清 RX_DR */
         return 0;
     }
 
@@ -253,9 +255,11 @@ uint8_t NRF24L01_Rx_Packet(uint8_t *buf)
     if (len == 0 || len > NRF24L01_PLOAD_WIDTH)
     {
         NRF24L01_Send_Cmd(NRF24L01_CMD_FLUSH_RX); // 清空 RX FIFO，丢弃本次数据
+        NRF24L01_Write_Register(NRF24L01_REG_STATUS, NRF24L01_STATUS_RX_DATA_READY); /* 写1清 RX_DR */
         return 0;
     }
     NRF24L01_Read_Buffer(NRF24L01_CMD_READ_RX_PAYLOAD, buf, len);
+    NRF24L01_Write_Register(NRF24L01_REG_STATUS, NRF24L01_STATUS_RX_DATA_READY); /* 写1清 RX_DR */
 
     return len;
 }
@@ -272,7 +276,7 @@ uint8_t NRF24L01_Tx_Packet(uint8_t *buf, uint8_t len)
        塞满后新载荷被静默丢弃；每次清空再写，保证对方永远拿到最新遥测 */
     NRF24L01_CE_Low();
     NRF24L01_Send_Cmd(NRF24L01_CMD_FLUSH_TX);
-    NRF24L01_Write_Buffer(NRF24L01_CMD_WRITE_TX_PAYLOAD_NOACK, buf, len);
+    NRF24L01_Write_Buffer(NRF24L01_CMD_W_ACK_PAYLOAD_P0, buf, len);
     NRF24L01_CE_High();
 
     return 1;

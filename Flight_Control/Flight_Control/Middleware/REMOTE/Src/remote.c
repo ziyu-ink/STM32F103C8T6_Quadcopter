@@ -76,7 +76,7 @@ static void Remote_Unlock_Fsm(void)
             break;
 
         case RMT_WAIT_HIGH:
-            /* 等油门拉到最高并保持 6 拍 */
+            /* 等油门拉到最高并保持 6 拍；中途掉回就清零计数，防止松手后计数续跑误触发 */
             if (Remote.thrust > REMOTE_ARM_HIGH)
             {
                 s_arm_cnt++;
@@ -85,6 +85,10 @@ static void Remote_Unlock_Fsm(void)
                     s_arm_cnt = 0;
                     s_status = RMT_WAIT_LOW;
                 }
+            }
+            else
+            {
+                s_arm_cnt = 0;
             }
             break;
 

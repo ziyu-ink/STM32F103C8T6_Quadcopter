@@ -156,14 +156,14 @@ static void Param_Apply_3(const int16_t pid9[9], PID_Object_t *p0, PID_Object_t 
     p2->kd = Param_Decode(pid9[8]);
 }
 
-/* ANO_Param_Load_All：上电从 EEPROM 加载 8 组 PID，返回 1 全部成功 / 0 任一失败；
+/* ANO_Param_Load_All：上电从 EEPROM 加载 12 组 PID（8 组控制 + 4 组光流），返回 1 全部成功 / 0 任一失败；
  * 状态细分见 ANO_Param_Get_Load_Status：EMPTY=首启正常，PARTIAL=部分缺失，CORRUPT=无有效页 */
 uint8_t ANO_Param_Load_All(void)
 {
-    uint8_t ok = 1; // ok：8 组是否全部加载成功
+    uint8_t ok = 1; // ok：12 组是否全部加载成功
     uint8_t found = 0; // found：成功读到的参数个数
 
-    /* 逐个加载 8 组 PID：ok &= 不短路 */
+    /* 逐个加载 12 组 PID：ok &= 不短路 */
     ok &= Param_Load_3(0U,  &Control.pid_rate_x.kp, &Control.pid_rate_x.ki, &Control.pid_rate_x.kd, &found);
     ok &= Param_Load_3(3U,  &Control.pid_rate_y.kp, &Control.pid_rate_y.ki, &Control.pid_rate_y.kd, &found);
     ok &= Param_Load_3(6U,  &Control.pid_rate_z.kp, &Control.pid_rate_z.ki, &Control.pid_rate_z.kd, &found);
@@ -172,6 +172,10 @@ uint8_t ANO_Param_Load_All(void)
     ok &= Param_Load_3(15U, &Control.pid_yaw.kp,    &Control.pid_yaw.ki,    &Control.pid_yaw.kd, &found);
     ok &= Param_Load_3(18U, &Control.pid_height_rate.kp, &Control.pid_height_rate.ki, &Control.pid_height_rate.kd, &found);
     ok &= Param_Load_3(21U, &Control.pid_height_high.kp, &Control.pid_height_high.ki, &Control.pid_height_high.kd, &found);
+    ok &= Param_Load_3(26U, &Control.pid_flow_pos_x.kp,   &Control.pid_flow_pos_x.ki,   &Control.pid_flow_pos_x.kd, &found);
+    ok &= Param_Load_3(29U, &Control.pid_flow_pos_y.kp,   &Control.pid_flow_pos_y.ki,   &Control.pid_flow_pos_y.kd, &found);
+    ok &= Param_Load_3(32U, &Control.pid_flow_speed_x.kp, &Control.pid_flow_speed_x.ki, &Control.pid_flow_speed_x.kd, &found);
+    ok &= Param_Load_3(35U, &Control.pid_flow_speed_y.kp, &Control.pid_flow_speed_y.ki, &Control.pid_flow_speed_y.kd, &found);
 
     /* 细分加载状态：OK/CORRUPT/EMPTY/PARTIAL */
     if (ok)
@@ -226,9 +230,29 @@ uint8_t ANO_Param_Save_Group(uint8_t group)
             {
                 return 0;
             }
-            return Param_Save_3(21U, Control.pid_height_high.kp, Control.pid_height_high.ki, Control.pid_height_high.kd);
+            if (!Param_Save_3(21U, Control.pid_height_high.kp, Control.pid_height_high.ki, Control.pid_height_high.kd))
+            {
+                return 0;
+            }
+            /* 0x12 帧第 3 组应用的是光流速度 X 环，地址 32 */
+            return Param_Save_3(32U, Control.pid_flow_speed_x.kp, Control.pid_flow_speed_x.ki, Control.pid_flow_speed_x.kd);
 
         case 0x13U:
+            /* 0x13 帧应用 pos_x / speed_y / pos_y，这里把 4 组光流 PID 全存一遍（含没改的 speed_x） */
+            if (!Param_Save_3(26U, Control.pid_flow_pos_x.kp, Control.pid_flow_pos_x.ki, Control.pid_flow_pos_x.kd))
+            {
+                return 0;
+            }
+            if (!Param_Save_3(29U, Control.pid_flow_pos_y.kp, Control.pid_flow_pos_y.ki, Control.pid_flow_pos_y.kd))
+            {
+                return 0;
+            }
+            if (!Param_Save_3(32U, Control.pid_flow_speed_x.kp, Control.pid_flow_speed_x.ki, Control.pid_flow_speed_x.kd))
+            {
+                return 0;
+            }
+            return Param_Save_3(35U, Control.pid_flow_speed_y.kp, Control.pid_flow_speed_y.ki, Control.pid_flow_speed_y.kd);
+
         case 0x14U:
         case 0x15U:
             return 1;
@@ -254,7 +278,11 @@ uint8_t ANO_Param_Reset_All(void)
     {
         return 0;
     }
-    return ANO_Param_Save_Group(0x12U);
+    if (!ANO_Param_Save_Group(0x12U))
+    {
+        return 0;
+    }
+    return ANO_Param_Save_Group(0x13U);
 }
 
 /* 读取最近一次 Load_All 的状态 */
@@ -333,7 +361,7 @@ uint8_t ANO_Param_Parse(uint8_t *buf, uint8_t num)
         case 0x13U:
             Param_Apply_3(pid9, &Control.pid_flow_pos_x, &Control.pid_flow_speed_y, &Control.pid_flow_pos_y);
             ANO_DT_Send_PID(buf[2], pid9);
-            return 1;
+            return ANO_Param_Save_Group(0x13U);
 
         case 0x14U:
         case 0x15U:

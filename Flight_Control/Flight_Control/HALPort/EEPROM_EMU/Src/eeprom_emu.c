@@ -25,7 +25,7 @@
 
 /* 虚拟地址数量 */
 // NUMB_OF_VAR：虚拟地址数量
-#define NUMB_OF_VAR 26U
+#define NUMB_OF_VAR 38U
 
 /* 页首 16bit 之后，每个变量占 4 字节（virt_addr + data），第 0 个变量在页首+2 */
 // FIRST_VAR_OFFSET：首个变量槽偏移
@@ -146,7 +146,8 @@ static uint8_t EEPROM_Find_Valid_Page(void)
  * @param  virt_addr  虚拟地址（0 ~ NUMB_OF_VAR-1）
  * @param  pData      [out] 找到时写入数据
  * @retval 1 找到；0 未找到
- * @note   从 LAST_VAR_OFFSET 倒序扫描（最新写入在最后），步长 4，与追加写入的槽位（2+4k）严格对齐；tag 比较时使用带 0x8000 偏移的 EEPROM_TAG()
+ * @note   从 LAST_VAR_OFFSET 倒序扫描（最新写入在最后），步长 4，与追加写入的槽位（2+4k）严格对齐；tag 比较时使用带 0x8000 偏移的 EEPROM_TAG()。
+ *         tag 命中但 data 仍是 ERASED（掉电卡在两次编程之间）视为半写脏槽，跳过继续找旧值。
  */
 static uint8_t EEPROM_Find_Value(uint8_t page, uint16_t virt_addr, uint16_t *pData)
 {
@@ -158,7 +159,12 @@ static uint8_t EEPROM_Find_Value(uint8_t page, uint16_t virt_addr, uint16_t *pDa
     {
         if (EEPROM_Read_Half_Word(base + (uint32_t)addr) == EEPROM_TAG(virt_addr))
         {
-            *pData = EEPROM_Read_Half_Word(base + (uint32_t)addr + 2U);
+            uint16_t data = EEPROM_Read_Half_Word(base + (uint32_t)addr + 2U); // data：该槽的数据
+            if (data == ERASED)
+            {
+                continue; /* 半写脏槽：tag 已写、data 未写，跳过继续找旧记录 */
+            }
+            *pData = data;
             return 1;
         }
     }

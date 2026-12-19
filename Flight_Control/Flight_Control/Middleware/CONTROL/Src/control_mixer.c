@@ -29,6 +29,7 @@ void Control_Mixer_Update(void)
             {
                 s_mix_status = MIX_ARMED;
             }
+            break;
 
         case MIX_ARMED:
             if (Remote.thrust > CONTROL_ARM_THR || Control.takeoff == 1 || Control.throw_active == 1)

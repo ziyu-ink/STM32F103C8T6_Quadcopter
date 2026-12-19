@@ -148,6 +148,8 @@ void Control_Height_Get(float pressure_pa, float dt)
     else if (ABSFLOAT(dp) > CONTROL_HEIGHT_GLITCH_PA && s_glt_cnt < CONTROL_HEIGHT_GLITCH_CNT)
     {
         s_glt_cnt++;
+        /* 丢弃的这一拍仍用上一拍差分速度推进滑动平均，避免恢复后出现台阶 */
+        Moving_Average(s_speed_av_arr, CONTROL_HEIGHT_SPEED_AVG_LEN, &s_speed_av_cnt, (float)s_baro_speed_o, &s_speed_av);
         return;
     }
     else
@@ -246,7 +248,11 @@ void Control_Height_Update(float dt)
     float dh = Control.control_high - s_last_high; // dh：高度增量(cm)
     Control.control_high = s_last_high + LIMIT(dh, -CONTROL_HEIGHT_SLEW_MAX, CONTROL_HEIGHT_SLEW_MAX);
     
-    /* 互补滤波估垂直速度：积分加速度融合气压差分 */
+    /* 互补滤波估垂直速度：积分加速度融合气压差分。
+       量纲说明：acc 是 ±4g 量程下的原始 LSB（8192 LSB/g ≈ 980 cm/s²），这里没乘 0.1196
+       （980/8192）换算成 cm/s²，且 dt 传的是控制环标度 0.006s（真实周期 0.01s），
+       所以 measured 的数值约为真实 cm/s 的 5 倍。本环（kp=0.30 / kd=0.003）与缓降私有环
+       （kp=1.0 / ki=0.25）都按这个尺度整定；改 dt 或加单位换算时必须同步重调增益。 */
     int16_t acc = (int16_t)IMU_Get_AccZ(); // acc：Z 轴加速度原始值
 
     if (!Remote_Is_Unlocked())

@@ -62,3 +62,19 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         UART1_Port_Start_Rx();
     }
 }
+
+/**
+ * @brief  USART1 错误回调：清溢出标志并重新武装单字节接收
+ * @param  huart HAL 传入的 UART 句柄指针
+ * @retval 无
+ * @note   ORE 等错误时 HAL 会中止中断接收并进本回调；这里清标志后立刻重启接收，
+ *         避免光流数据永久停更。中断上下文，只清标志+重预约，不打印。
+ */
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART1)
+    {
+        __HAL_UART_CLEAR_OREFLAG(huart); /* 清溢出标志 */
+        UART1_Port_Start_Rx();           /* 重新武装单字节接收 */
+    }
+}

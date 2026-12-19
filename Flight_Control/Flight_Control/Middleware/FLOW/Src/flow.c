@@ -97,7 +97,7 @@ void Flow_Receive1(uint8_t byte)
             s_state = 0;
             s_data_cnt = 0;
 
-            // 大端拼接：高字节先转 uint16_t 再左移 8 位，避免 uint8_t 左移 8 位溢出；
+            // 帧内多字节为小端（低字节在前）：低字节 | 高字节<<8。高字节先转 uint16_t 再左移 8 位，避免 uint8_t 左移 8 位溢出；
             // 整体转 int16_t 完成符号扩展（C 标准中无符号→有符号越界属实现定义，GCC 固定按补码处理）
             sum = (uint8_t)(s_rx_buf[2] + s_rx_buf[3] + s_rx_buf[4] + s_rx_buf[5] + s_rx_buf[6] + s_rx_buf[7]);
             if ((byte == FLOW_TAIL) && (sum == s_rx_buf[8]))
@@ -159,6 +159,8 @@ void Pixel_Flow_Fix(float dT, const IMU_Angle_t *pAngle)
         Flow.flow_y_i = 0.0f;
         Flow_Pixel.fix_x = 0.0f;
         Flow_Pixel.fix_y = 0.0f;
+        Flow_Pixel.out_x_i_o = 0.0f; /* 上一拍位移也清零，恢复后第一拍不产生差分尖峰 */
+        Flow_Pixel.out_y_i_o = 0.0f;
         return;
     }
 

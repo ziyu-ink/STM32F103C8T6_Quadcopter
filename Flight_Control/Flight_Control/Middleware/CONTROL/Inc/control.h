@@ -33,7 +33,7 @@
  *   - 10ms 任务各调用的 dt 并不统一：
  *       Pixel_Flow_Fix / Control_Position_Update / Control_Height_Update → 0.006f
  *       Control_Height_Get / Control_Descent_Update                      → 0.01f
- *       Control_Height_Calc   
+ *       Control_Height_Calc                                              → 10ms（毫秒写法 TASK_10MS_PERIOD_MS）
  */
 
 /* 状态机命名约定
@@ -72,7 +72,7 @@
 #define CONTROL_FLIP_STAGE_CNT    58      // 翻滚阶段附加拍数
 #define CONTROL_FLIP_TIMEOUT      (CONTROL_FLIP_LIFT_CNT + CONTROL_FLIP_STAGE_CNT + 200) // 333 拍
 #define CONTROL_FLIP_LIFT_THR     500     // 加速段附加油门
-#define CONTROL_FLIP_GYRO_DT      0.04f   // 4ms 陀螺积分系数：度 = LSB×Gyro_G×0.04
+#define CONTROL_FLIP_GYRO_DT      0.04f   // 翻滚角度积分 dt：实际 4ms 档是 0.004，这里是它的 10 倍标度（积分值≈真实角度 10 倍，阈值 1300°≈真实 130°，后段靠惯量完成）
 
 #define CONTROL_FLIP_RATE_ROLL_P 1600.0f // 前翻角速度目标（°/s）
 #define CONTROL_FLIP_ANGLE_ROLL_P 1300.0f // 前翻累计角度阈值（°）
@@ -285,12 +285,13 @@ void Control_Descent_Request(void);
  * @param  pAngle IMU 姿态角（roll/pitch，单位°），用于角度保护
  * @param  dt 周期(s)，内部钳到 ≥1e-6
  * @retval 无
- * @note   进入条件（IDLE）：已解锁、!s_block、(手动请求 || 失控)、h≥20cm；
+ * @note   进入条件（IDLE）：已解锁、!s_block、(手动请求 || 失控)；手动请求还需 h≥20cm，失联触发不看高度；
  *         进入动作：初始化速度环 PID、measured=高度速度环估计、s_trim=当前油门、
  *                   descent_active=1、Remote_Set_Descent_Hold(1)。
  *         ACTIVE 中：
  *           1) 角度超 ±30° 连续 50 拍 → s_block=1 + Reset（本次飞行禁止再触发）；
- *           2) h<12cm 连续 5 拍 → 油门 0、DONE、软件上锁；
+ *           2) h<12cm 走低空软着陆：目标速度 -6cm/s、油门限幅 [200,650]；
+ *              h<4cm 连续 5 拍 → 油门 0、DONE、软件上锁；
  *           3) 超时 6000 拍 → 同上；
  *           4) 目标速度曲线：h≥40cm 时 v_t=-30-10·(h/100)，限幅[-100,-30]；
  *              h<40cm 时 v_t=-30·(h/40) 线性趋近 0（软着陆）；

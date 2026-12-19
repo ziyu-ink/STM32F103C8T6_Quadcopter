@@ -20,8 +20,6 @@
 #define LOW_POWER0 3700
 // LOW_POWER1：地面恢复阈值
 #define LOW_POWER1 3750
-// LOW_POWER_INVALID：地面无效下限
-#define LOW_POWER_INVALID 3400
 // DEBOUNCE_COUNT：地面去抖次数
 #define DEBOUNCE_COUNT 100
 
@@ -30,8 +28,6 @@
 #define FLY_LOW_POWER0 3400
 // FLY_LOW_POWER1：飞行恢复阈值
 #define FLY_LOW_POWER1 3500
-// FLY_LOW_POWER_INVALID：飞行无效下限
-#define FLY_LOW_POWER_INVALID 3200
 // FLY_DEBOUNCE_COUNT：飞行去抖次数
 #define FLY_DEBOUNCE_COUNT 40
 
@@ -47,14 +43,13 @@ uint8_t Battery_Init(void)
     return ADC_Port_Init();
 }
 
-/* Battery_Update：读采样值 → 换算 → 低通滤波 → 低压检测，flying=1 跳过检测 */
+/* Battery_Update：读采样值 → 换算 → 低通滤波 → 低压检测，flying=1 用飞行阈值 */
 void Battery_Update(uint8_t flying)
 {
     uint16_t adc = ADC_Port_Read_Raw(); // adc：ADC 原始码值
 
     uint16_t thr_low = flying ? FLY_LOW_POWER0 : LOW_POWER0; // thr_low：低压阈值
     uint16_t thr_ok = flying ? FLY_LOW_POWER1 : LOW_POWER1; // thr_ok：恢复阈值
-    uint16_t thr_invalid = flying ? FLY_LOW_POWER_INVALID : LOW_POWER_INVALID; // thr_invalid：无效下限
     uint16_t debounce = flying ? FLY_DEBOUNCE_COUNT : DEBOUNCE_COUNT; // debounce：去抖次数
 
     /* 模式切换：清零去抖计数 */
@@ -75,7 +70,7 @@ void Battery_Update(uint8_t flying)
     s_voltage = (uint16_t)filtered;
 
     /* 低压检测（带迟滞和消抖） */
-    if (s_voltage < thr_low && s_voltage > thr_invalid)
+    if (s_voltage < thr_low)
     {
         s_ok_cnt = 0;
         if (s_low_cnt < debounce)

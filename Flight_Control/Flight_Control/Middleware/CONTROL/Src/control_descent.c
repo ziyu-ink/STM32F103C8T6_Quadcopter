@@ -144,9 +144,9 @@ void Control_Descent_Update(const IMU_Angle_t *pAngle, float dt)
         s_manual_req = 0;
 
         h = Control.control_high;
-        if (h < DESC_ENTER_CM) 
+        if (h < DESC_ENTER_CM && !by_failsafe)
         {
-            return;
+            return; /* 手动缓降保留 20cm 门槛；失联缓降无门槛直接接管 */
         }
 
         /* 进入动作：初始化 PID 并接管油门 */

@@ -51,22 +51,22 @@ static inline void I2C_SCL_Low(void)
 {
     HAL_GPIO_WritePin(I2C_SOFT_SCL_GPIO_Port, I2C_SOFT_SCL_Pin, GPIO_PIN_RESET);
 }
-/* I2C_SDA_High：释放 SDA(PB7)，主机写数据时驱动 SDA */
+/* I2C_SDA_High：释放 SDA(PB7)，开漏输出下高电平由外部上拉产生 */
 static inline void I2C_SDA_High(void)
 {
     HAL_GPIO_WritePin(I2C_SOFT_SDA_GPIO_Port, I2C_SOFT_SDA_Pin, GPIO_PIN_SET);
 }
-/* I2C_SDA_Low：拉低 SDA(PB7)，主机读数据时释放 SDA */
+/* I2C_SDA_Low：拉低 SDA(PB7)，主机写 0 或主机读 ACK 时驱动低电平 */
 static inline void I2C_SDA_Low(void)
 {
     HAL_GPIO_WritePin(I2C_SOFT_SDA_GPIO_Port, I2C_SOFT_SDA_Pin, GPIO_PIN_RESET);
 }
 
 /**
- * @brief  I2C_SDA_Read：读 SDA(PB7)，从机读数据时释放 SDA
+ * @brief  I2C_SDA_Read：读 SDA(PB7) 电平（主机读数据位或 ACK 时用）
  * @param  无
- * @retval 0：SDA 释放，1：SDA 拉低
- * @note   告诉主机读取数据
+ * @retval 0：SDA 为低；1：SDA 为高（释放/上拉）
+ * @note   主机读数据前先调 I2C_SDA_High 释放总线，由从机驱动
  */
 static inline uint8_t I2C_SDA_Read(void)
 {

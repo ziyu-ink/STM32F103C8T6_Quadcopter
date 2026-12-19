@@ -1,4 +1,5 @@
 #include "app.h"
+#include "debug.h"
 #include "dwt.h"
 #include "iwdg_port.h"
 #include "i2c_soft.h"
@@ -27,6 +28,7 @@ static SPL06_Calibration_t s_spl06_calib = {0}; // s_spl06_calib：SPL06 标定�
 uint8_t App_Init(void)
 {
     DWT_Init();
+    Debug_Init(); /* 调试串口 DMA 发送要在第一条 printf 之前就绪 */
 
     /* 上电横幅：打印固件版本号，用来确认烧进去的是哪一版 */
     printf("\r\n=== STM32F103C8T6 Quadcopter  FW v%s ===\r\n", FW_VERSION_STR);
