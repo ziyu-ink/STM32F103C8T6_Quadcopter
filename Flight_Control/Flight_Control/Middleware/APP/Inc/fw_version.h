@@ -8,10 +8,10 @@
  * 规则：改功能 / 修 bug 时手动递增版本号，并同步更新构建日期。
  */
 
-#define FW_VERSION_STR "0.1.0" // 版本字符串：主版本.次版本.修订号
+#define FW_VERSION_STR "0.0.0" // 版本字符串：主版本.次版本.修订号
 
 #define FW_VER_MAJOR   0  // 主版本
-#define FW_VER_MINOR   1  // 次版本
+#define FW_VER_MINOR   0  // 次版本
 #define FW_VER_PATCH   0  // 修订号
 #define FW_BUILD_DAY   19 // 构建日期：日
 #define FW_BUILD_MONTH 12 // 构建日期：月
