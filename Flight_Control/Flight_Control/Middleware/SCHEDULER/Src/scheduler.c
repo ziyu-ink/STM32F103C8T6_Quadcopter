@@ -141,7 +141,7 @@ static void Task_4ms(void)
             break;
         case 4:
             {
-                uint16_t health = 0U; // health：健康状态位图（与厂家 0x05 帧一致：bit0 MPU、bit1 SPL06、bit2 NRF/链路、bit3 超声波、bit4 Locat、bit5 低压、bit6 光流）
+                uint16_t health = 0U; // health：健康状态位图（0x05 帧位定义：bit0 MPU、bit1 SPL06、bit2 NRF/链路、bit3 超声波、bit4 Locat、bit5 低压、bit6 光流）
                 /* 固定位置 1、2 位：MPU6050 / 气压计初始化失败会进 Error_Loop，能跑到这里就是在线 */
                 health |= 0x0001U;
                 health |= 0x0002U;

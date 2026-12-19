@@ -84,7 +84,7 @@ static uint8_t UI_Battery_Percent(uint16_t v_x100, uint8_t plane)
 }
 
 /**
- * @brief  本机电池电压（0.01V）：旧厂家公式，分压比 2:1 + 二极管压降补偿 0.04V
+ * @brief  本机电池电压（0.01V）：分压比 2:1 + 二极管压降补偿 0.04V
  * @param  
  * @retval 
  * @note   

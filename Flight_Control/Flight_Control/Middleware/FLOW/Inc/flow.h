@@ -11,7 +11,7 @@
  *         10ms 档 Pixel_Flow_Fix() 做低通 + 倾角补偿 + 微分 + 尺度换算；
  *         1s 档 Flow_Update_Link_Status() 统计帧率并刷新 Flow_Error。
  * 关键参数：qual 门限 25；连续 61 帧低质量判 ok=0；位移/角度低通 α=0.2、速度低通 α=0.1；
- *           cpi 固定按 50cm 标定高度换算（≈0.1066 cm/LSB），与厂家 flow.c 一致。
+ *           cpi 固定按 50cm 标定高度换算（≈0.1066 cm/LSB），高度变化时不重新换算。
  * 轴向约定：loc_y 来自 out_x_i、loc_x 来自 out_y_i（模块安装方向决定，禁止“顺手改正”）。
  */
 

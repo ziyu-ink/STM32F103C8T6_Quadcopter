@@ -186,8 +186,7 @@ void Pixel_Flow_Fix(float dT, const IMU_Angle_t *pAngle)
     Flow_Pixel.fix_x += (Flow_Pixel.x - Flow_Pixel.fix_x) * FLOW_SPD_ALPHA;
     Flow_Pixel.fix_y += (Flow_Pixel.y - Flow_Pixel.fix_y) * FLOW_SPD_ALPHA;
 
-    /* 尺度换算：按 50cm 标定高度换算 cpi(cm/LSB)，与厂家 flow.c 第 213 行一致
-       （厂家把“按实际高度换算”那行注释掉了，这里也固定 50cm）。 */
+    /* 尺度换算：cpi 固定按 50cm 标定高度换算（≈0.1066 cm/LSB），高度变化时不重新换算 */
     cpi = ((FLOW_CALIB_HEIGHT_CM * 0.01f) / FLOW_LSB_PER_RAD) * FLOW_CM_PER_INCH;
     Flow_Pixel.fix_High = cpi;
 

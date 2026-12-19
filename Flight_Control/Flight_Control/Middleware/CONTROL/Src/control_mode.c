@@ -590,8 +590,8 @@ void Control_Mode_Update(const MPU6050_Data_t *pMpu, const IMU_Angle_t *pAngle)
         Control.height_lock = 0;
     }
 
-    /* 配平：厂家定点环里没有 trim，所以光流接管时这里也不加，避免把位置环的
-       工作点整体推偏；摇杆直通/低空时仍然加上，用来压住固定偏置漂移。 */
+    /* 配平：光流定点接管时不加，避免把位置环的工作点整体推偏；
+       摇杆直通/低空时仍然加上，用来压住固定偏置漂移。 */
     if (!Control.pos_hold)
     {
         Control.pid_roll.desired += Control.trim_roll;
