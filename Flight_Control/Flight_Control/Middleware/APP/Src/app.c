@@ -128,6 +128,12 @@ uint8_t App_Init(void)
         }
     }
 
+    /* 默认参数版本变化：按编译默认值重写 PID（配平值不受影响） */
+    if (ANO_Param_Check_Defaults())
+    {
+        printf("ANO_Param defaults updated\r\n");
+    }
+
     /* 读入已保存的配平值（原地转 180° 测得），失败则按 0 处理 */
     Control_Trim_Load();
 

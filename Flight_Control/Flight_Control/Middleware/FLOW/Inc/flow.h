@@ -11,7 +11,7 @@
  *         10ms 档 Pixel_Flow_Fix() 做低通 + 倾角补偿 + 微分 + 尺度换算；
  *         1s 档 Flow_Update_Link_Status() 统计帧率并刷新 Flow_Error。
  * 关键参数：qual 门限 25；连续 61 帧低质量判 ok=0；位移/角度低通 α=0.2、速度低通 α=0.1；
- *           cpi 固定按 50cm 标定高度换算（≈0.1066 cm/LSB），高度变化时不重新换算。
+ *           高度换算 cpi 随激光高度（50~4000mm）变化，激光无效时退回 50cm 标定值。
  * 轴向约定：loc_y 来自 out_x_i、loc_x 来自 out_y_i（模块安装方向决定，禁止“顺手改正”）。
  */
 
@@ -82,7 +82,7 @@ void Flow_Receive1(uint8_t byte);
  *         4) 去补偿：out_x_i = fix_x_i - ang_x；
  *         5) 差分求速：x = (out_x_i - 上一拍)/dT；
  *         6) 速度级低通：fix_x = LPF(x, α=0.1)；
- *         7) 换算：loc_* = out_x_i·cpi（累积位置，cm），loc_*s = fix_x·cpi（速度）。
+ *         7) 换算：loc_* = out_x_i·cpi（累积位置，cm），loc_*s = fix_x·cpi（速度）；
  *         输出字段：Flow_Pixel.loc_x/loc_y（位置 cm）、loc_xs/loc_ys（速度 cm/s）、
  *                   fix_High（当前 cpi 系数）。
  * @warning 若离线时不清状态，重新上线首拍会因 out_x_i_o 过期产生巨大速度尖峰；

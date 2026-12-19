@@ -11,14 +11,16 @@
  *   和分发，避免 ANO_DT → ANO_PARAM → CONTROL → REMOTE → ANO_DT 循环依赖。
  *   回显走 ANO_DT_Send_PID（ANO_DT 新增的轻量发送接口），不反向依赖。
  *
- * 载体：EEPROM_EMU（内部 Flash 模拟），虚拟地址 0~37：
+ * 载体：EEPROM_EMU（内部 Flash 模拟），虚拟地址 0~38：
  *       0~23 为 8 组已落盘 PID（rate_x/y/z、roll/pitch/yaw、height_rate/high，每组 kp/ki/kd 各 1 个）；
- *       24/25 为配平值；26/29/32/35 为光流 4 组 PID（flow_pos_x/flow_pos_y/flow_speed_x/flow_speed_y）。
+ *       24/25 为配平值；26/29/32/35 为光流 4 组 PID（flow_pos_x/flow_pos_y/flow_speed_x/flow_speed_y）；
+ *       38 为 PID 默认参数版本号。
  * 编码：参数 ×1000 取 int16 存 Flash，恢复时 ÷1000。
  *       下发帧的 9 个 int16 直接回显（原值回显，不重编码，避免舍入误差）。
  *
  * 生命周期：
- *   上电 → App_Init 调 ANO_Param_Load_All，加载失败则 Control_Init 编译默认值。
+ *   上电 → App_Init 调 ANO_Param_Load_All，加载失败则 Control_Init 编译默认值；
+ *          随后 ANO_Param_Check_Defaults 发现默认参数版本不一致时恢复默认 PID 并写回（配平不动）。
  *   收到 0x10~0x11 → 热更新 RAM + 立刻写 Flash + 回显。
  *   收到 0x12 → 热更新（含 flow_speed_x）+ 写 Flash（高度两组 + flow_speed_x）+ 回显。
  *   收到 0x13 → 热更新（flow_pos_x/flow_speed_y/flow_pos_y）+ 写 Flash（4 组光流 PID）+ 回显。
@@ -65,9 +67,19 @@ uint8_t ANO_Param_Save_Group(uint8_t group);
  * @brief  恢复编译默认 PID 并全量写回 Flash
  * @param  无
  * @retval 1 成功；0 失败
- * @note   流程：Control_Init() 恢复默认 → 依次 Save_Group(0x10/0x11/0x12/0x13)。
+ * @note   流程：Control_Init() 恢复默认 → 依次 Save_Group(0x10/0x11/0x12/0x13)
+ *         → 写默认参数版本到虚拟地址 38。
  */
 uint8_t ANO_Param_Reset_All(void);
+
+/**
+ * @brief  默认参数版本不一致时恢复默认 PID 并写回
+ * @param  无
+ * @retval 1 已恢复并写回；0 版本已是最新，或恢复失败
+ * @note   虚拟地址 38 存默认参数版本；修改 Control_Init 里的默认 PID 时递增
+ *         ANO_PARAM_DEFAULTS_VER。恢复后配平值（24/25）不变。
+ */
+uint8_t ANO_Param_Check_Defaults(void);
 
 /**
  * @brief  读取最近一次 Load_All 的状态
@@ -81,7 +93,7 @@ uint8_t ANO_Param_Get_Load_Status(void);
 /**
  * @brief  读取最近一次保存失败的虚拟地址
  * @param  无
- * @retval 0~37 = 失败地址；0xFF = 无失败（初始值）
+ * @retval 0~38 = 失败地址；0xFF = 无失败（初始值）
  * @note   s_save_fail_virt 类型为 uint8_t，成功保存后不清零，
  *         会一直保留历史失败记录，诊断时需结合保存返回值判断。
  */

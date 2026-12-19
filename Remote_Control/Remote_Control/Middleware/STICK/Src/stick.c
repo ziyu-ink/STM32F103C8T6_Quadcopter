@@ -218,13 +218,13 @@ void STICK_Task(uint32_t now_ms)
                     g_param.offset_pitch -= TRIM_STEP;
                     break;
                 case KEY_4:
-                    g_param.offset_roll -= TRIM_STEP;
+                    g_param.offset_roll += TRIM_STEP; /* 横滚通道反向：offset 增大 → 通道减小 → 向左 */
                     break;
                 case KEY_5:
                     g_param.offset_pitch += TRIM_STEP;
                     break;
                 case KEY_6:
-                    g_param.offset_roll += TRIM_STEP;
+                    g_param.offset_roll -= TRIM_STEP; /* offset 减小 → 通道增大 → 向右 */
                     break;
                 case KEY_7:
                     s_ui_page = (s_ui_page >= (STICK_UI_PAGE_NUM - 1)) ? 0 : s_ui_page + 1;

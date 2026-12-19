@@ -18,6 +18,10 @@
 #define PARAM_FRAME_PID_LEN 23U
 // PARAM_FRAME_CMD_MIN：命令帧最短长度
 #define PARAM_FRAME_CMD_MIN 5U
+// ANO_PARAM_VIRT_DEFAULTS_VER：EEPROM 虚拟地址——PID 默认参数版本
+#define ANO_PARAM_VIRT_DEFAULTS_VER 38U
+// ANO_PARAM_DEFAULTS_VER：默认参数版本号；修改 Control_Init 里的默认 PID 时递增
+#define ANO_PARAM_DEFAULTS_VER 1U
 
 static uint8_t s_load_status = ANO_PARAM_ST_OK; // s_load_status：最近一次加载状态
 static uint8_t s_save_fail_virt = 0xFFU; // s_save_fail_virt：最近保存失败地址
@@ -262,7 +266,7 @@ uint8_t ANO_Param_Save_Group(uint8_t group)
     }
 }
 
-/* ANO_Param_Reset_All：调 Control_Init 恢复编译默认值，再全量写 Flash，返回 1 成功 / 0 失败 */
+/* ANO_Param_Reset_All：调 Control_Init 恢复编译默认值，再全量写 Flash 并写入默认参数版本，返回 1 成功 / 0 失败 */
 uint8_t ANO_Param_Reset_All(void)
 {
     if (!Control_Init())
@@ -282,7 +286,28 @@ uint8_t ANO_Param_Reset_All(void)
     {
         return 0;
     }
-    return ANO_Param_Save_Group(0x13U);
+    if (!ANO_Param_Save_Group(0x13U))
+    {
+        return 0;
+    }
+    if (!EEPROM_Emu_Write(ANO_PARAM_VIRT_DEFAULTS_VER, (uint16_t)ANO_PARAM_DEFAULTS_VER))
+    {
+        s_save_fail_virt = (uint8_t)ANO_PARAM_VIRT_DEFAULTS_VER;
+        return 0;
+    }
+    return 1;
+}
+
+/* ANO_Param_Check_Defaults：默认参数版本与 EEPROM 不一致时恢复默认并写回，返回 1=已恢复 / 0=无需恢复或失败 */
+uint8_t ANO_Param_Check_Defaults(void)
+{
+    uint16_t ver = 0U; // ver：EEPROM 里的默认参数版本
+
+    if (EEPROM_Emu_Read(ANO_PARAM_VIRT_DEFAULTS_VER, &ver) && (ver == (uint16_t)ANO_PARAM_DEFAULTS_VER))
+    {
+        return 0U;
+    }
+    return ANO_Param_Reset_All() ? 1U : 0U;
 }
 
 /* 读取最近一次 Load_All 的状态 */

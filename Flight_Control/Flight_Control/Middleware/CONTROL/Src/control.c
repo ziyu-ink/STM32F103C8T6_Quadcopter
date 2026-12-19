@@ -8,10 +8,10 @@ Control_t Control = {0};
 uint8_t Control_Init(void)
 {
     /* 一、角速度内环（单位 °/s） */
-    Control.pid_rate_x.kp = 2.0f;
+    Control.pid_rate_x.kp = 2.6f;
     Control.pid_rate_x.ki = 0.0f;
     Control.pid_rate_x.kd = 0.10f;
-    Control.pid_rate_y.kp = 2.0f;
+    Control.pid_rate_y.kp = 2.6f;
     Control.pid_rate_y.ki = 0.0f;
     Control.pid_rate_y.kd = 0.10f;
     Control.pid_rate_z.kp = 2.7f;
@@ -19,10 +19,10 @@ uint8_t Control_Init(void)
     Control.pid_rate_z.kd = 0.05f;
 
     /* 二、角度外环（单位 °） */
-    Control.pid_roll.kp = 5.0f;
+    Control.pid_roll.kp = 7.0f;
     Control.pid_roll.ki = 0.0f;
     Control.pid_roll.kd = 0.0f;
-    Control.pid_pitch.kp = 5.0f;
+    Control.pid_pitch.kp = 7.0f;
     Control.pid_pitch.ki = 0.0f;
     Control.pid_pitch.kd = 0.0f;
     Control.pid_yaw.kp = 5.0f;
