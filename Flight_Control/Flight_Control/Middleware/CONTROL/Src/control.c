@@ -4,27 +4,35 @@
 /* 全局唯一控制上下文：12 个 PID + 高度/油门/模式共享量 */
 Control_t Control = {0};
 
-/* Control_Init：写入 12 个 PID 增益并清零共享状态，无入参，返回 1 */
-uint8_t Control_Init(void)
+/* Control_Attitude_Defaults：写姿态四组默认增益（rate_x/y、roll/pitch），默认参数升级只动这四组 */
+void Control_Attitude_Defaults(void)
 {
-    /* 一、角速度内环（单位 °/s） */
-    Control.pid_rate_x.kp = 2.6f;
+    Control.pid_rate_x.kp = 2.3f;
     Control.pid_rate_x.ki = 0.0f;
     Control.pid_rate_x.kd = 0.10f;
-    Control.pid_rate_y.kp = 2.6f;
+    Control.pid_rate_y.kp = 2.3f;
     Control.pid_rate_y.ki = 0.0f;
     Control.pid_rate_y.kd = 0.10f;
+
+    Control.pid_roll.kp = 6.0f;
+    Control.pid_roll.ki = 0.0f;
+    Control.pid_roll.kd = 0.0f;
+    Control.pid_pitch.kp = 6.0f;
+    Control.pid_pitch.ki = 0.0f;
+    Control.pid_pitch.kd = 0.0f;
+}
+
+/* Control_Init：写入其余环增益并清零共享状态，无入参，返回 1 */
+uint8_t Control_Init(void)
+{
+    Control_Attitude_Defaults();
+
+    /* 一、角速度内环其余两轴（rate_x/y 在 Control_Attitude_Defaults 中） */
     Control.pid_rate_z.kp = 2.7f;
     Control.pid_rate_z.ki = 0.0f;
     Control.pid_rate_z.kd = 0.05f;
 
-    /* 二、角度外环（单位 °） */
-    Control.pid_roll.kp = 7.0f;
-    Control.pid_roll.ki = 0.0f;
-    Control.pid_roll.kd = 0.0f;
-    Control.pid_pitch.kp = 7.0f;
-    Control.pid_pitch.ki = 0.0f;
-    Control.pid_pitch.kd = 0.0f;
+    /* 二、角度外环其余一轴（roll/pitch 在 Control_Attitude_Defaults 中） */
     Control.pid_yaw.kp = 5.0f;
     Control.pid_yaw.ki = 0.0f;
     Control.pid_yaw.kd = 0.0f;

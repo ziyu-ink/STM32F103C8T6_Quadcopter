@@ -20,7 +20,7 @@
  *
  * 生命周期：
  *   上电 → App_Init 调 ANO_Param_Load_All，加载失败则 Control_Init 编译默认值；
- *          随后 ANO_Param_Check_Defaults 发现默认参数版本不一致时恢复默认 PID 并写回（配平不动）。
+ *          随后 ANO_Param_Check_Defaults 发现默认参数版本不一致时只重写姿态四组并写回（其余 PID 与配平不动）。
  *   收到 0x10~0x11 → 热更新 RAM + 立刻写 Flash + 回显。
  *   收到 0x12 → 热更新（含 flow_speed_x）+ 写 Flash（高度两组 + flow_speed_x）+ 回显。
  *   收到 0x13 → 热更新（flow_pos_x/flow_speed_y/flow_pos_y）+ 写 Flash（4 组光流 PID）+ 回显。
@@ -73,11 +73,12 @@ uint8_t ANO_Param_Save_Group(uint8_t group);
 uint8_t ANO_Param_Reset_All(void);
 
 /**
- * @brief  默认参数版本不一致时恢复默认 PID 并写回
+ * @brief  默认参数版本不一致时重写姿态四组默认 PID 并写回
  * @param  无
  * @retval 1 已恢复并写回；0 版本已是最新，或恢复失败
  * @note   虚拟地址 38 存默认参数版本；修改 Control_Init 里的默认 PID 时递增
- *         ANO_PARAM_DEFAULTS_VER。恢复后配平值（24/25）不变。
+ *         ANO_PARAM_DEFAULTS_VER。只更新 rate_x/rate_y/roll/pitch 四组（0x10、0x11），
+ *         偏航/高度/光流 PID 与配平值保持原值。
  */
 uint8_t ANO_Param_Check_Defaults(void);
 

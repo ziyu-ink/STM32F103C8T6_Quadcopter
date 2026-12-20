@@ -19,7 +19,7 @@
 
 代码规模：应用部分 87 个 `.c/.h`，10,586 行（Core / Driver / HALPort / Middleware，不含应用目录里的 3 个 CubeMX 标准文件）；另有 ST 官方 HAL/CMSIS 77 个源文件原样引入。
 
-资源占用（Debug 构建实测，2026-12-19）：**FLASH 62,964 B / 64 KB（96.08%）**，**RAM 4,712 B / 20 KB（23.01%）**。EEPROM 模拟占最后 2 KB（`0x0800F800` 起），代码必须留在 63,488 B 以内，当前余量只剩约 0.5 KB，加功能前先算空间。
+资源占用（Debug 构建实测，2026-12-19）：**FLASH 63,020 B / 64 KB（96.16%）**，**RAM 4,712 B / 20 KB（23.01%）**。EEPROM 模拟占最后 2 KB（`0x0800F800` 起），代码必须留在 63,488 B 以内，当前余量只剩约 0.46 KB，加功能前先算空间。
 
 ---
 
@@ -238,7 +238,7 @@ arm-none-eabi-objcopy -O binary build/Debug/Flight_Control.elf build/Debug/Fligh
 - **高度速度反馈量纲偏大**：`Control.pid_height_rate.measured` 里的加速度项没乘 0.1196（LSB→cm/s²），dt 又是 0.006，数值约为真实 cm/s 的 5 倍；高度环与缓降环的增益都按这个尺度整定，改 dt 前必须整体换算（`control_height.c` 有注释）。
 - **翻滚角度积分系数是 4ms 的 10 倍**：`CONTROL_FLIP_GYRO_DT = 0.04`，积分值≈真实角度 10 倍，阈值 1300°≈真实 130°，后段靠惯量完成；未取证前不要直接改成 0.004（`control.h` 有注释）。
 - **光流 PID 已落盘**：0x12 保存 18/21/32（高度两组 + 光流速度 X），0x13 保存 26/29/32/35（光流 4 组），`Load_All` 加载 12 组；恢复默认会一并写回。
-- **默认参数版本**：EEPROM 虚拟地址 38 存 PID 默认参数版本；改 `Control_Init` 里的默认增益时递增 `ANO_PARAM_DEFAULTS_VER`，升级后首次上电会自动把 12 组 PID 重写为编译默认（配平不动）；之后 ANO 调过的参数不受影响。
+- **默认参数版本**：EEPROM 虚拟地址 38 存 PID 默认参数版本；改 `Control_Init` 里的默认增益时递增 `ANO_PARAM_DEFAULTS_VER`，升级后首次上电只会把本次改动涉及的姿态四组（`pid_rate_x/y`、`pid_roll/pitch`）重写为编译默认，偏航/高度/光流 PID 与配平保留；之后 ANO 调过的参数不受影响。
 
 ---
 

@@ -150,6 +150,14 @@ extern Control_t Control; // 全局唯一实例，定义在 control.c
 uint8_t Control_Init(void);
 
 /**
+ * @brief  只写姿态四组默认增益：pid_rate_x、pid_rate_y、pid_roll、pid_pitch
+ * @retval 无
+ * @note   Control_Init 会先调用本函数；默认参数版本升级时也用它，只改这四组，
+ *         偏航/高度/光流 PID 与配平值保持原值。
+ */
+void Control_Attitude_Defaults(void);
+
+/**
  * @brief  姿态串级 PID 单拍更新（建议 2ms / 500Hz 周期调用）
  * @param  pMpu MPU6050 原始数据（gx/gy/gz 为陀螺原始 LSB，乘 Gyro_G 转 °/s）
  * @param  pAngle IMU 姿态角（roll/pitch/yaw，单位 °）；解锁瞬间会把 yaw 清零

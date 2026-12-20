@@ -21,7 +21,7 @@
 // ANO_PARAM_VIRT_DEFAULTS_VER：EEPROM 虚拟地址——PID 默认参数版本
 #define ANO_PARAM_VIRT_DEFAULTS_VER 38U
 // ANO_PARAM_DEFAULTS_VER：默认参数版本号；修改 Control_Init 里的默认 PID 时递增
-#define ANO_PARAM_DEFAULTS_VER 1U
+#define ANO_PARAM_DEFAULTS_VER 2U
 
 static uint8_t s_load_status = ANO_PARAM_ST_OK; // s_load_status：最近一次加载状态
 static uint8_t s_save_fail_virt = 0xFFU; // s_save_fail_virt：最近保存失败地址
@@ -298,7 +298,7 @@ uint8_t ANO_Param_Reset_All(void)
     return 1;
 }
 
-/* ANO_Param_Check_Defaults：默认参数版本与 EEPROM 不一致时恢复默认并写回，返回 1=已恢复 / 0=无需恢复或失败 */
+/* ANO_Param_Check_Defaults：默认参数版本与 EEPROM 不一致时只重写姿态四组并写回，返回 1=已恢复 / 0=无需恢复或失败 */
 uint8_t ANO_Param_Check_Defaults(void)
 {
     uint16_t ver = 0U; // ver：EEPROM 里的默认参数版本
@@ -307,7 +307,22 @@ uint8_t ANO_Param_Check_Defaults(void)
     {
         return 0U;
     }
-    return ANO_Param_Reset_All() ? 1U : 0U;
+
+    Control_Attitude_Defaults();
+    if (!ANO_Param_Save_Group(0x10U))
+    {
+        return 0U;
+    }
+    if (!ANO_Param_Save_Group(0x11U))
+    {
+        return 0U;
+    }
+    if (!EEPROM_Emu_Write(ANO_PARAM_VIRT_DEFAULTS_VER, (uint16_t)ANO_PARAM_DEFAULTS_VER))
+    {
+        s_save_fail_virt = (uint8_t)ANO_PARAM_VIRT_DEFAULTS_VER;
+        return 0U;
+    }
+    return 1U;
 }
 
 /* 读取最近一次 Load_All 的状态 */
