@@ -72,6 +72,8 @@
 #define CONTROL_FLIP_STAGE_CNT    58      // 翻滚阶段附加拍数
 #define CONTROL_FLIP_TIMEOUT      (CONTROL_FLIP_LIFT_CNT + CONTROL_FLIP_STAGE_CNT + 200) // 333 拍
 #define CONTROL_FLIP_LIFT_THR     500     // 加速段附加油门
+#define CONTROL_FLIP_RECENTER_LOW 1400U  // 翻滚后摇杆回中判定下限
+#define CONTROL_FLIP_RECENTER_HIGH 1600U // 翻滚后摇杆回中判定上限
 #define CONTROL_FLIP_GYRO_DT      0.04f   // 翻滚角度积分 dt：实际 4ms 档是 0.004，这里是它的 10 倍标度（积分值≈真实角度 10 倍，阈值 1300°≈真实 130°，后段靠惯量完成）
 
 #define CONTROL_FLIP_RATE_ROLL_P 1600.0f // 前翻角速度目标（°/s）

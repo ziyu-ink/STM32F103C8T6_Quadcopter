@@ -33,6 +33,7 @@ typedef struct
     uint8_t h; // h：后翻触发标志
     uint8_t z; // z：左翻触发标志
     uint8_t y; // y：右翻触发标志
+    uint8_t wait_center; // wait_center：一次翻滚完成后等摇杆回中，才接受下一次方向
 } Control_FlipState_t;
 
 static Control_ModeState_t s_mode = {0}; // s_mode：模式开关状态
@@ -222,6 +223,7 @@ static void Control_Mode_Flip_End(void)
 {
     s_flip.sumxy = (uint16_t)(CONTROL_LATCH_BASE - s_flip.sumxy);
     s_flip.total = 0;
+    s_flip.wait_center = 1;
     Flow.flow_x_i = 0.0f;
     Flow.flow_y_i = 0.0f;
     Control.pid_flow_speed_x.out = 0.0f;
@@ -249,6 +251,7 @@ static void Control_Mode_Flip_Abort(void)
     s_flip.y = 0;
     s_flip.roll_cnt = 0;
     s_flip.pitch_cnt = 0;
+    s_flip.wait_center = 1;
     Control.flip_roll_active = 0;
     Control.flip_pitch_active = 0;
     s_mode.zdg = 1;
@@ -270,6 +273,12 @@ static void Control_Mode_Flip_Abort(void)
  */
 static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
 {
+    /* 上一次翻滚后方向已清零：等横滚/俯仰摇杆都回到中位才重新接受方向 */
+    if (s_flip.wait_center)
+    {
+        return;
+    }
+
     s_flip.total++;
 
     /* 摇杆方向判定：置对应方向触发标志 */
@@ -517,6 +526,14 @@ void Control_Mode_Update(const MPU6050_Data_t *pMpu, const IMU_Angle_t *pAngle)
         s_flip.roll_cnt = 0;
         s_flip.pitch_cnt = 0;
         s_flip.total = 0;
+    }
+
+    /* 翻滚方向一次性使用：完成后等横滚/俯仰摇杆回中，才解除方向锁 */
+    if (s_flip.wait_center &&
+        (Remote.roll >= CONTROL_FLIP_RECENTER_LOW) && (Remote.roll <= CONTROL_FLIP_RECENTER_HIGH) &&
+        (Remote.pitch >= CONTROL_FLIP_RECENTER_LOW) && (Remote.pitch <= CONTROL_FLIP_RECENTER_HIGH))
+    {
+        s_flip.wait_center = 0;
     }
 
     /* 油门基准：遥控油门 - 低限 */
