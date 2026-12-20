@@ -270,6 +270,10 @@ static void Control_Mode_Flip_Abort(void)
  */
 static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
 {
+    /* 翻滚分支接管姿态目标：等待方向/抬升阶段保持水平，不累加普通模式的目标和配平 */
+    Control.pid_roll.desired = 0.0f;
+    Control.pid_pitch.desired = 0.0f;
+
     s_flip.total++;
 
     /* 摇杆方向判定：置对应方向触发标志 */
@@ -310,7 +314,6 @@ static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
                 Control.thr_temp = 0;
                 Control.flip_roll_active = 1;
                 Control.pid_rate_x.desired = CONTROL_FLIP_RATE_ROLL_P;
-                Control.pid_pitch.desired = 0.0f;
                 s_angle_roll += (float)pMpu->gx * Gyro_G * CONTROL_FLIP_GYRO_DT;
             }
             else
@@ -343,7 +346,6 @@ static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
                 Control.thr_temp = 0;
                 Control.flip_roll_active = 1;
                 Control.pid_rate_x.desired = CONTROL_FLIP_RATE_ROLL_N;
-                Control.pid_pitch.desired = 0.0f;
                 s_angle_roll += (float)pMpu->gx * Gyro_G * CONTROL_FLIP_GYRO_DT;
             }
             else
@@ -376,7 +378,6 @@ static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
                 Control.thr_temp = 0;
                 Control.flip_pitch_active = 1;
                 Control.pid_rate_y.desired = CONTROL_FLIP_RATE_PITCH_P;
-                Control.pid_roll.desired = 0.0f;
                 s_angle_pitch += (float)pMpu->gy * Gyro_G * CONTROL_FLIP_GYRO_DT;
             }
             else
@@ -409,7 +410,6 @@ static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
                 Control.thr_temp = 0;
                 Control.flip_pitch_active = 1;
                 Control.pid_rate_y.desired = CONTROL_FLIP_RATE_PITCH_N;
-                Control.pid_roll.desired = 0.0f;
                 s_angle_pitch += (float)pMpu->gy * Gyro_G * CONTROL_FLIP_GYRO_DT;
             }
             else
@@ -496,14 +496,17 @@ void Control_Mode_Update(const MPU6050_Data_t *pMpu, const IMU_Angle_t *pAngle)
 {
     int16_t thr_temp_old = 0; // thr_temp_old：进入本拍前油门
 
-    /* 首次上电：锁存 AUX 初始极性 */
-    if (s_latch_inited == 0)
+    /* 首次收到有效遥控帧后再锁存 AUX 初始极性，避免用上电默认 0 误触发翻滚/模式 */
+    if (s_latch_inited == 0 && Remote.connected)
     {
         s_latch_inited = 1;
         Control_Mode_Latch_Init();
     }
 
-    Control_Mode_Select(pMpu);
+    if (s_latch_inited)
+    {
+        Control_Mode_Select(pMpu);
+    }
 
     /* 翻滚开关拨动：清全部翻滚状态 */
     if (s_flip.sumxy != Remote.aux2)
@@ -526,7 +529,7 @@ void Control_Mode_Update(const MPU6050_Data_t *pMpu, const IMU_Angle_t *pAngle)
     Control.pos_hold = 0;
 
     /* 分支调度：翻滚 > zdg > 无头 > 起飞 > 抛飞 > 定点 */
-    if (s_flip.sumxy == Remote.aux2)
+    if (s_latch_inited && (s_flip.sumxy == Remote.aux2))
     {
         Control_Mode_Flip(pMpu, thr_temp_old);
     }
@@ -605,9 +608,9 @@ void Control_Mode_Update(const MPU6050_Data_t *pMpu, const IMU_Angle_t *pAngle)
         Control.height_lock = 0;
     }
 
-    /* 配平：光流定点接管时不加，避免把位置环的工作点整体推偏；
-       摇杆直通/低空时仍然加上，用来压住固定偏置漂移。 */
-    if (!Control.pos_hold)
+    /* 配平：光流定点接管时不加；翻滚分支（含等方向/抬升阶段）也不加，
+       否则每 4ms 累加一次会把无方向的翻滚等待变成持续右/左/俯仰目标。 */
+    if (!Control.pos_hold && (s_flip.sumxy != Remote.aux2))
     {
         Control.pid_roll.desired += Control.trim_roll;
         Control.pid_pitch.desired += Control.trim_pitch;
