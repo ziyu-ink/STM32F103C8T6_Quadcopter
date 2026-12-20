@@ -185,6 +185,7 @@ void Control_Trim_Update(const IMU_Angle_t *pAngle, const MPU6050_Data_t *pMpu)
                 s_sum_r = 0.0f;
                 s_sum_p = 0.0f;
                 s_state = TRIM_SETTLE1;
+                printf("\r\n[trim] 采样中检测到晃动，等静止后重新采样\r\n");
                 break;
             }
             s_sum_r += pAngle->roll;
@@ -253,6 +254,7 @@ void Control_Trim_Update(const IMU_Angle_t *pAngle, const MPU6050_Data_t *pMpu)
                 s_sum_r = 0.0f;
                 s_sum_p = 0.0f;
                 s_state = TRIM_SETTLE2;
+                printf("\r\n[trim] 采样中检测到晃动，等静止后重新采样\r\n");
                 break;
             }
             s_sum_r += pAngle->roll;
