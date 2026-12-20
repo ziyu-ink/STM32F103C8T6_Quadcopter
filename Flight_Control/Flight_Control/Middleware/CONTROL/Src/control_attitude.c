@@ -20,8 +20,8 @@ static uint8_t s_att_status = ATT_IDLE; // s_att_status：姿态状态机状态
    只在横滚/俯仰轴生效，偏航/高度/光流不动，近水平也不加。 */
 #define ATT_BOOST_START_DEG 6.0f
 #define ATT_BOOST_FULL_DEG 18.0f
-#define ATT_ANGLE_BOOST_KP 1.0f
-#define ATT_RATE_BOOST_KP 0.3f
+#define ATT_ANGLE_BOOST_KP 2.0f
+#define ATT_RATE_BOOST_KP 0.6f
 
 /* Attitude_BoostRatio：按角度误差大小返回 0~1 的增益调度比例 */
 static float Attitude_BoostRatio(float angle_error)

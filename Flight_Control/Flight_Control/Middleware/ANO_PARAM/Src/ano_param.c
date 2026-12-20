@@ -21,7 +21,7 @@
 // ANO_PARAM_VIRT_DEFAULTS_VER：EEPROM 虚拟地址——PID 默认参数版本
 #define ANO_PARAM_VIRT_DEFAULTS_VER 38U
 // ANO_PARAM_DEFAULTS_VER：默认参数版本号；修改 Control_Init 里的默认 PID 时递增
-#define ANO_PARAM_DEFAULTS_VER 2U
+#define ANO_PARAM_DEFAULTS_VER 3U
 
 static uint8_t s_load_status = ANO_PARAM_ST_OK; // s_load_status：最近一次加载状态
 static uint8_t s_save_fail_virt = 0xFFU; // s_save_fail_virt：最近保存失败地址

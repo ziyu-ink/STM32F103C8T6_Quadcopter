@@ -7,17 +7,17 @@ Control_t Control = {0};
 /* Control_Attitude_Defaults：写姿态四组默认增益（rate_x/y、roll/pitch），默认参数升级只动这四组 */
 void Control_Attitude_Defaults(void)
 {
-    Control.pid_rate_x.kp = 2.3f;
+    Control.pid_rate_x.kp = 2.0f;
     Control.pid_rate_x.ki = 0.0f;
     Control.pid_rate_x.kd = 0.10f;
-    Control.pid_rate_y.kp = 2.3f;
+    Control.pid_rate_y.kp = 2.0f;
     Control.pid_rate_y.ki = 0.0f;
     Control.pid_rate_y.kd = 0.10f;
 
-    Control.pid_roll.kp = 6.0f;
+    Control.pid_roll.kp = 5.0f;
     Control.pid_roll.ki = 0.0f;
     Control.pid_roll.kd = 0.0f;
-    Control.pid_pitch.kp = 6.0f;
+    Control.pid_pitch.kp = 5.0f;
     Control.pid_pitch.ki = 0.0f;
     Control.pid_pitch.kd = 0.0f;
 }
