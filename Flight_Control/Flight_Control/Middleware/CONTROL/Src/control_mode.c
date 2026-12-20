@@ -63,11 +63,11 @@ static void Control_Mode_Latch_Init(void)
 
     if (Remote.aux1 == 2000)
     {
-        s_mode.zdg_latch = 2000;
+        s_mode.zdg_latch = 1000;
     }
     else
     {
-        s_mode.zdg_latch = 1000;
+        s_mode.zdg_latch = 2000;
     }
 
     if (Remote.aux4 == 2000)
@@ -111,17 +111,20 @@ static void Control_Mode_Latch_Init(void)
  */
 static void Control_Mode_Select(const MPU6050_Data_t *pMpu)
 {
-    /* zdg 通道：去抖 + 互斥触发 */
+    /* zdg 通道：去抖 + 互斥触发；每次拨动切换一次，允许退出回自稳 */
     if (s_mode.zdg_latch == Remote.aux1)
     {
         s_mode.zdg_cnt++;
-        s_mode.zdg = 1;
-        s_mode.headless = 0;
-        Control.takeoff = 0;
         if (s_mode.zdg_cnt >= CONTROL_MODE_DEBOUNCE)
         {
             s_mode.zdg_latch = (uint16_t)(CONTROL_LATCH_BASE - Remote.aux1);
             s_mode.zdg_cnt = 0;
+            s_mode.zdg = (uint8_t)((s_mode.zdg != 0U) ? 0U : 1U);
+            if (s_mode.zdg)
+            {
+                s_mode.headless = 0;
+                Control.takeoff = 0;
+            }
             s_mode.headless_cnt = 0;
             s_mode.takeoff_cnt = 0;
         }
@@ -441,6 +444,18 @@ static uint8_t Control_Mode_Lock_Gesture(void)
 }
 
 /**
+ * @brief  摇杆直通：把横滚/俯仰摇杆原始值直接换算成期望倾角
+ * @param  无
+ * @retval 无
+ * @note   自稳模式和光流不可用时的共用映射；不加配平（配平在 Control_Mode_Update 末尾统一加）。
+ */
+static void Control_Direct_Attitude(void)
+{
+    Control.pid_pitch.desired = -(Remote.pitch - CONTROL_CHAN_MID) * CONTROL_STICK_SCALE;
+    Control.pid_roll.desired = (Remote.roll - CONTROL_CHAN_MID) * CONTROL_STICK_SCALE;
+}
+
+/**
  * @brief  光流定点 / 摇杆直通：把摇杆或光流速度环映射为期望倾角
  * @param  无
  * @retval 无
@@ -472,8 +487,7 @@ static void Control_Position_Attitude(void)
     }
     else
     {
-        Control.pid_pitch.desired = -(Remote.pitch - CONTROL_CHAN_MID) * CONTROL_STICK_SCALE;
-        Control.pid_roll.desired = (Remote.roll - CONTROL_CHAN_MID) * CONTROL_STICK_SCALE;
+        Control_Direct_Attitude();
     }
 }
 
@@ -580,8 +594,9 @@ void Control_Mode_Update(const MPU6050_Data_t *pMpu, const IMU_Angle_t *pAngle)
     }
     else
     {
-        Control.height_lock = 1;
-        Control_Position_Attitude();
+        /* 自稳：不锁高度、不接管光流定点，摇杆直通姿态 */
+        Control.height_lock = 0;
+        Control_Direct_Attitude();
     }
 
     /* 缓降期间退出定高 */
