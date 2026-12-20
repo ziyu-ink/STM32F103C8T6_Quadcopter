@@ -184,7 +184,7 @@
       <div><dt>传感器</dt><dd>MPU6050（软件 I2C，PB6/PB7，333Hz，±2000°/s、±4g）、SPL06 气压计、PMW3901 光流、电池分压进 ADC1+DMA</dd></div>
       <div><dt>参数存储</dt><dd>内部 Flash 末两页（Page62/63）模拟 EEPROM，39 个 uint16 虚拟地址：0~23 存 8 组 PID，24/25 存配平，26~37 存光流 4 组 PID，38 存默认参数版本，掉电重启后加载</dd></div>
       <div><dt>代码规模</dt><dd>应用代码 87 个 <code>.c/.h</code>，10,586 行（Core/Driver/HALPort/Middleware，不含 3 个 CubeMX 标准文件与 ST HAL/CMSIS）</dd></div>
-      <div><dt>资源占用（Debug 实测，2026-12-20）</dt><dd>FLASH <b>63,044 B / 64 KB（96.20%）</b>，RAM <b>4,712 B / 20 KB（23.01%）</b>；EEPROM 占最后 2 KB（0x0800F800 起），代码上限 63,488 B，当前余量约 0.43 KB</dd></div>
+      <div><dt>资源占用（Debug 实测，2026-12-20）</dt><dd>FLASH <b>63,220 B / 64 KB（96.47%）</b>，RAM <b>4,712 B / 20 KB（23.01%）</b>；EEPROM 占最后 2 KB（0x0800F800 起），代码上限 63,488 B，当前余量约 0.26 KB</dd></div>
       <div><dt>对应提交</dt><dd><code>4fe2fef</code>（当前飞控源码；最后一次改动是 Task_4ms 注释）。图内 meta 指向这个 revision，页面本身在其之后的提交里</dd></div>
       <div><dt>近期新增（相对旧基线）</dt><dd>0xE1 系统信息帧；配平 <code>control_trim</code>（8 态）；电池标定 4120/4026；遥控帧前后在偏移 8、左右在偏移 10；DEBUG 移到 <code>HALPort</code></dd></div>
     </dl>
@@ -390,7 +390,7 @@
         </tbody>
       </table>
     </div>
-    <p class="sub">另有一个不进 Control_t 的私有环：缓降速度环 <code>s_pid</code>（kp=1.0 / ki=0.25 / kd=0），见 <code>control_descent.c:67-74</code>。</p>
+    <p class="sub">另有一个不进 Control_t 的私有环：缓降速度环 <code>s_pid</code>（kp=1.0 / ki=0.25 / kd=0），见 <code>control_descent.c:67-74</code>。</p><p class="sub"><b>姿态回正分段增益：</b>角度误差 ≤6° 用表里的基础增益（当前 6.0/2.3）；6°→18° 线性给横滚/俯仰角度外环再加 0→1.0、角速度内环再加 0→0.3（18° 以上等效 7.0/2.6）；近水平不额外加，偏航/高度/光流不变。</p>
 
     <h3>关键阈值</h3>
     <div class="tablewrap">

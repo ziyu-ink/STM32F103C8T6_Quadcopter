@@ -15,6 +15,48 @@ typedef enum
 
 static uint8_t s_att_status = ATT_IDLE; // s_att_status：姿态状态机状态
 
+/* 姿态回正分段增益：角度误差 6° 以下用基础增益（当前 6.0/2.3）；6°→18° 线性把
+   横滚/俯仰角度外环再 +0→1.0、角速度内环再 +0→0.3；18° 以上等效 7.0/2.6。
+   只在横滚/俯仰轴生效，偏航/高度/光流不动，近水平也不加。 */
+#define ATT_BOOST_START_DEG 6.0f
+#define ATT_BOOST_FULL_DEG 18.0f
+#define ATT_ANGLE_BOOST_KP 1.0f
+#define ATT_RATE_BOOST_KP 0.3f
+
+/* Attitude_BoostRatio：按角度误差大小返回 0~1 的增益调度比例 */
+static float Attitude_BoostRatio(float angle_error)
+{
+    float abs_err = ABSFLOAT(angle_error); // abs_err：角度误差绝对值（°）
+
+    if (abs_err <= ATT_BOOST_START_DEG)
+    {
+        return 0.0f;
+    }
+    if (abs_err >= ATT_BOOST_FULL_DEG)
+    {
+        return 1.0f;
+    }
+    return (abs_err - ATT_BOOST_START_DEG) / (ATT_BOOST_FULL_DEG - ATT_BOOST_START_DEG);
+}
+
+/* Attitude_AxisUpdate：横滚/俯仰单轴串级（带分段增益）；只在未翻滚时调用 */
+static void Attitude_AxisUpdate(PID_Object_t *pAngle, PID_Object_t *pRate, float dt)
+{
+    float err = 0.0f;   // err：角度外环误差（°）
+    float boost = 0.0f; // boost：分段增益调度比例 0~1
+
+    PID_Update(pAngle, dt);
+    err = pAngle->desired - pAngle->measured;
+    boost = Attitude_BoostRatio(err);
+
+    /* 大误差时角度外环多给一点期望角速度；基础 kp 仍来自参数表/EEPROM */
+    pRate->desired = pAngle->out + err * (ATT_ANGLE_BOOST_KP * boost);
+    PID_Update(pRate, dt);
+
+    /* 大误差时角速度内环多给一点比例输出，回到近水平时自动退回基础增益 */
+    pRate->out += (pRate->desired - pRate->measured) * (ATT_RATE_BOOST_KP * boost);
+}
+
 // s_pid_obj：解锁时需复位的 8 个 PID 表
 static PID_Object_t *s_pid_obj[] =
 {
@@ -62,21 +104,25 @@ void Control_Attitude_Update(MPU6050_Data_t *pMpu, IMU_Angle_t *pAngle, float dt
             Control.pid_roll.measured = pAngle->roll;
             Control.pid_yaw.measured = pAngle->yaw;
 
-            /* 横滚串级：翻滚时跳过角度外环 */
+            /* 横滚串级：翻滚时跳过角度外环；正常时外环/内环按角度误差分段加增益 */
             if (!Control.flip_roll_active)
             {
-                PID_Update(&Control.pid_roll, dt);
-                Control.pid_rate_x.desired = Control.pid_roll.out;
+                Attitude_AxisUpdate(&Control.pid_roll, &Control.pid_rate_x, dt);
             }
-            PID_Update(&Control.pid_rate_x, dt);
+            else
+            {
+                PID_Update(&Control.pid_rate_x, dt);
+            }
 
-            /* 俯仰串级：翻滚时跳过角度外环 */
+            /* 俯仰串级：翻滚时跳过角度外环；正常时外环/内环按角度误差分段加增益 */
             if (!Control.flip_pitch_active)
             {
-                PID_Update(&Control.pid_pitch, dt);
-                Control.pid_rate_y.desired = Control.pid_pitch.out;
+                Attitude_AxisUpdate(&Control.pid_pitch, &Control.pid_rate_y, dt);
             }
-            PID_Update(&Control.pid_rate_y, dt);
+            else
+            {
+                PID_Update(&Control.pid_rate_y, dt);
+            }
 
             /* 偏航串级：外环输出作内环期望 */
             PID_Cascade(&Control.pid_rate_z, &Control.pid_yaw, dt);
