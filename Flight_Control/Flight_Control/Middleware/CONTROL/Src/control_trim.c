@@ -16,12 +16,13 @@
 #define TRIM_STICK_LOW 1100
 
 /* 采样时序（10ms 一拍） */
-#define TRIM_SETTLE_TICKS 100U  // 进入后先稳 1s
-#define TRIM_SAMPLE_TICKS 200U  // 每面采 2s
-#define TRIM_SETTLE2_TICKS 50U  // 转身到位后再稳 0.5s
+#define TRIM_SETTLE_TICKS 100U  // 进入后连续静止 1s 才采样
+#define TRIM_SAMPLE_TICKS 200U  // 每面连续静止采 2s
+#define TRIM_SETTLE2_TICKS 50U  // 转身到位后连续静止 0.5s 才采样
 #define TRIM_ROTATE_DEG 150.0f  // 累计转过 150° 就认为“转到位”
 #define TRIM_ROTATE_TIMEOUT 1500U // 15s 还没转够就放弃
 #define TRIM_DONE_TICKS 40U     // 完成后灯效保持 2s
+#define TRIM_STILL_GYRO_LSB 10  // 静止门限：三轴陀螺绝对值都 <10 LSB（约 0.6°/s）
 
 /* 两次读数之和的合理上限：转得接近 180° 时，和里只剩 2×偏置，应该很小 */
 #define TRIM_SANITY_DEG 10.0f
@@ -47,6 +48,18 @@ static float s_avg1_r = 0.0f;   // s_avg1_r：第 1 面横滚均值
 static float s_avg1_p = 0.0f;   // s_avg1_p：第 1 面俯仰均值
 static float s_rot = 0.0f;      // s_rot：转身过程累计角度（度）
 static float s_last_yaw = 0.0f; // s_last_yaw：上一拍偏航角
+
+/* Trim_IsStill：三轴陀螺绝对值都在门限内，当前拍认为静止 */
+static uint8_t Trim_IsStill(const MPU6050_Data_t *pMpu)
+{
+    if (pMpu == NULL)
+    {
+        return 0U;
+    }
+    return (uint8_t)((pMpu->gx <= TRIM_STILL_GYRO_LSB) && (pMpu->gx >= -TRIM_STILL_GYRO_LSB) &&
+                     (pMpu->gy <= TRIM_STILL_GYRO_LSB) && (pMpu->gy >= -TRIM_STILL_GYRO_LSB) &&
+                     (pMpu->gz <= TRIM_STILL_GYRO_LSB) && (pMpu->gz >= -TRIM_STILL_GYRO_LSB));
+}
 
 /* Trim_Wrap180：把角度差折到 [-180, 180] */
 static float Trim_Wrap180(float a)
@@ -109,10 +122,10 @@ uint8_t Control_Trim_Is_Active(void)
     return (s_state != TRIM_IDLE) ? 1U : 0U;
 }
 
-/* Control_Trim_Update：手势检测 + 两面采样 + 保存，10ms 一拍 */
-void Control_Trim_Update(const IMU_Angle_t *pAngle)
+/* Control_Trim_Update：手势检测 + 两面静止采样 + 保存，10ms 一拍；采样中检测到晃动会回 SETTLE 等静止重采 */
+void Control_Trim_Update(const IMU_Angle_t *pAngle, const MPU6050_Data_t *pMpu)
 {
-    if (pAngle == NULL)
+    if (pAngle == NULL || pMpu == NULL)
     {
         return;
     }
@@ -147,17 +160,34 @@ void Control_Trim_Update(const IMU_Angle_t *pAngle)
             break;
 
         case TRIM_SETTLE1:
-            if (++s_cnt >= TRIM_SETTLE_TICKS)
+            if (Trim_IsStill(pMpu))
+            {
+                if (++s_cnt >= TRIM_SETTLE_TICKS)
+                {
+                    s_cnt = 0U;
+                    s_sample = 0U;
+                    s_sum_r = 0.0f;
+                    s_sum_p = 0.0f;
+                    s_state = TRIM_SAMPLE1;
+                }
+            }
+            else
+            {
+                s_cnt = 0U; /* 还在晃，重新计连续静止时间 */
+            }
+            break;
+
+        case TRIM_SAMPLE1:
+            if (!Trim_IsStill(pMpu))
             {
                 s_cnt = 0U;
                 s_sample = 0U;
                 s_sum_r = 0.0f;
                 s_sum_p = 0.0f;
-                s_state = TRIM_SAMPLE1;
+                s_state = TRIM_SETTLE1;
+                printf("\r\n[trim] 采样中检测到晃动，等静止后重新采样\r\n");
+                break;
             }
-            break;
-
-        case TRIM_SAMPLE1:
             s_sum_r += pAngle->roll;
             s_sum_p += pAngle->pitch;
             if (++s_sample >= TRIM_SAMPLE_TICKS)
@@ -198,18 +228,35 @@ void Control_Trim_Update(const IMU_Angle_t *pAngle)
         }
 
         case TRIM_SETTLE2:
-            if (++s_cnt >= TRIM_SETTLE2_TICKS)
+            if (Trim_IsStill(pMpu))
+            {
+                if (++s_cnt >= TRIM_SETTLE2_TICKS)
+                {
+                    s_cnt = 0U;
+                    s_sample = 0U;
+                    s_sum_r = 0.0f;
+                    s_sum_p = 0.0f;
+                    s_state = TRIM_SAMPLE2;
+                    printf("\r\n[trim] 第 2 面：保持静止，采集中...\r\n");
+                }
+            }
+            else
+            {
+                s_cnt = 0U; /* 还在晃，重新计连续静止时间 */
+            }
+            break;
+
+        case TRIM_SAMPLE2:
+            if (!Trim_IsStill(pMpu))
             {
                 s_cnt = 0U;
                 s_sample = 0U;
                 s_sum_r = 0.0f;
                 s_sum_p = 0.0f;
-                s_state = TRIM_SAMPLE2;
-                printf("\r\n[trim] 第 2 面：保持静止，采集中...\r\n");
+                s_state = TRIM_SETTLE2;
+                printf("\r\n[trim] 采样中检测到晃动，等静止后重新采样\r\n");
+                break;
             }
-            break;
-
-        case TRIM_SAMPLE2:
             s_sum_r += pAngle->roll;
             s_sum_p += pAngle->pitch;
             if (++s_sample >= TRIM_SAMPLE_TICKS)

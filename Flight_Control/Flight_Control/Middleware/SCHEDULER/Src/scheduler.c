@@ -202,7 +202,7 @@ static void Task_10ms(void)
 {
     Remote_Analy();
     Control_Attitude_Yaw_Trim();
-    Control_Trim_Update(&s_angle);
+    Control_Trim_Update(&s_angle, &s_mpu);
 
     if (Remote_Take_Nrf_Reset())
     {
