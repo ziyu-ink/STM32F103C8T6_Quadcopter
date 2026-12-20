@@ -15,7 +15,8 @@ typedef enum
 } Rmt_State_t;
 
 #define REMOTE_LOST_TICKS 300 // 失连门限：300 × 10(ms) = 3s
-#define REMOTE_LINK_VALID_TICKS 200 // 链路有效窗口：200 × 10(ms)= 2s，超时即回中并停止用残留通道值
+#define REMOTE_LINK_VALID_TICKS 200 // 全通道有效窗口：200 × 10(ms)= 2s，超时后辅助通道/油门退出并进入失联计时
+#define REMOTE_ATTITUDE_HOLD_TICKS 50 // 姿态通道保持窗口：50 × 10(ms)= 0.5s，超时先把横滚/俯仰/偏航归中
 #define REMOTE_LINK_LOST_TICKS 50 // 链路判丢门限：50 × 10(ms) = 500ms（供 LED 慢闪提示，比 3s 失控保护响应更快）
 #define REMOTE_LOST_HOLD 810 // 已进入保护后保持的计数值
 #define REMOTE_THR_STEP 20 // 高油门区（ ≥1300 ）每次下降的油门量
@@ -157,20 +158,31 @@ void Remote_Analy(void)
     {
         s_lost_cnt++;
 
-        /* 偏航微调：摇杆偏离中位时给控制层一个每拍 ±0.8 的增量 */
-        if (Remote.yaw > REMOTE_YAW_HIGH)
+        if (s_lost_cnt >= REMOTE_ATTITUDE_HOLD_TICKS)
         {
-            s_yaw_trim = -REMOTE_YAW_TRIM;
-        }
-        else if (Remote.yaw < REMOTE_YAW_LOW)
-        {
-            s_yaw_trim = REMOTE_YAW_TRIM;
+            /* 0.5s 没收到帧：姿态三通道先归中，不再用最后一帧摇杆值；油门/AUX/3s 失控保护时序不变 */
+            s_yaw_trim = 0.0f;
+            Remote.roll  = REMOTE_CENTER;
+            Remote.pitch = REMOTE_CENTER;
+            Remote.yaw   = REMOTE_CENTER;
         }
         else
         {
-            s_yaw_trim = 0.0f;
+            /* 偏航微调：摇杆偏离中位时给控制层一个每拍 ±0.8 的增量 */
+            if (Remote.yaw > REMOTE_YAW_HIGH)
+            {
+                s_yaw_trim = -REMOTE_YAW_TRIM;
+            }
+            else if (Remote.yaw < REMOTE_YAW_LOW)
+            {
+                s_yaw_trim = REMOTE_YAW_TRIM;
+            }
+            else
+            {
+                s_yaw_trim = 0.0f;
+            }
+            Remote_Unlock_Fsm();
         }
-        Remote_Unlock_Fsm();
     }
     else
     {
