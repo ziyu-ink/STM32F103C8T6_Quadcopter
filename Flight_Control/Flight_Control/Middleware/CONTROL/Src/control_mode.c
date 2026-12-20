@@ -279,6 +279,17 @@ static void Control_Mode_Flip(const MPU6050_Data_t *pMpu, int16_t thr_temp_old)
         return;
     }
 
+    /* 每次进入新的翻滚使能先清掉上一次的方向，防止无方向时沿用右/左标志 */
+    if (s_flip.total == 0U)
+    {
+        s_flip.q = 0;
+        s_flip.h = 0;
+        s_flip.z = 0;
+        s_flip.y = 0;
+        s_flip.roll_cnt = 0;
+        s_flip.pitch_cnt = 0;
+    }
+
     s_flip.total++;
 
     /* 摇杆方向判定：置对应方向触发标志 */
